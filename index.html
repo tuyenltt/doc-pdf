@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Đọc PDF</title>
 <style>
-:root{--bg:#f4f1ea;--ink:#1d2b3a;--card:#fff;--muted:#6b7480;--acc:#d9482b;--bar:#1d2b3a;--barink:#fff}
+:root{--sal:env(safe-area-inset-left);--sar:env(safe-area-inset-right);--bg:#f4f1ea;--ink:#1d2b3a;--card:#fff;--muted:#6b7480;--acc:#d9482b;--bar:#1d2b3a;--barink:#fff}
 @media (prefers-color-scheme:dark){:root{--bg:#111418;--ink:#e8e6e1;--card:#1c2127;--muted:#9aa3ad;--bar:#0b0e11}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -55,6 +55,20 @@ label.btn.add{background:var(--acc);color:#fff;font-weight:600;padding:0 18px;di
 .pin.flash{animation:fl 1.4s ease-out}
 @keyframes fl{0%,60%{transform:scale(1.8);background:#ff7a00}}
 .si{position:relative}
+.pin2{position:relative;display:inline-block;width:0;height:1em;vertical-align:text-top;pointer-events:none}
+.pin2::before{content:"";position:absolute;left:-7px;top:-12px;width:14px;height:20px;background:#d9482b;clip-path:polygon(0 0,100% 0,100% 100%,50% 74%,0 100%);filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}
+.pin2.flash{animation:fl2 1.4s ease-out}
+@keyframes fl2{0%,60%{transform:scale(1.8)}}
+/* Lật trang: chữ được chia thành các cột, mỗi cột rộng đúng một màn hình */
+.paged #flow{overflow:hidden;touch-action:none;padding:calc(env(safe-area-inset-top) + 22px) 0 calc(env(safe-area-inset-bottom) + 30px)}
+.paged #fin{max-width:none;margin:0;height:100%;column-fill:auto;column-count:auto}
+.paged #fin section{break-before:column;-webkit-column-break-before:always}
+.paged #fin section:first-child{break-before:auto;-webkit-column-break-before:auto}
+.paged .pn{margin-top:0}
+.paged .scan{break-inside:avoid}
+.paged .scan img{width:auto;max-width:100%;max-height:calc(100vh - 140px);margin:0 auto}
+#pgx{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 6px);text-align:center;font:12px -apple-system,sans-serif;color:var(--rmut);pointer-events:none;z-index:1}
+.ui-off #pgx,.paged #pgx{display:block}#pgx{display:none}
 
 /* Chế độ Văn bản (dàn chữ lại như máy đọc sách) */
 #flow{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--rbg);color:var(--rink);padding:calc(env(safe-area-inset-top) + 60px) 0 calc(env(safe-area-inset-bottom) + 80px)}
@@ -147,6 +161,7 @@ label.btn.add{background:var(--acc);color:#fff;font-weight:600;padding:0 18px;di
 <section id="reader" class="hidden">
   <div id="view"><div id="pw"><canvas id="cv"></canvas><div id="ml"></div></div></div>
   <div id="flow" class="hidden"><div id="fin"></div></div>
+  <div id="pgx"></div>
   <div id="top" class="tb">
     <button id="back" aria-label="Về thư viện">‹ Sách</button>
     <div class="ti" id="title"></div>
@@ -179,6 +194,7 @@ label.btn.add{background:var(--acc);color:#fff;font-weight:600;padding:0 18px;di
       <div class="row"><span>Cỡ chữ</span><button id="fsm" aria-label="Chữ nhỏ hơn">A−</button><output id="fsv">19</output><button id="fsp" aria-label="Chữ lớn hơn">A+</button></div>
       <div class="row"><span>Giãn dòng</span><input type="range" id="lh" min="1.3" max="2.3" step="0.1"></div>
       <div class="row"><span>Lề hai bên</span><input type="range" id="mg" min="8" max="48" step="4"></div>
+      <div class="seg" id="pnav"><button data-v="scroll">Cuộn dọc</button><button data-v="paged">Lật trang</button></div>
       <div class="seg" id="pff"><button data-v="serif" style="font-family:Georgia,serif">Có chân</button><button data-v="sans">Không chân</button></div>
       <div class="seg" id="pth"><button data-v="light">Sáng</button><button data-v="sepia">Giấy</button><button data-v="dark">Tối</button></div>
       <small>Chế độ Văn bản lấy chữ từ PDF và dàn lại vừa màn hình. Hình vẽ, bảng biểu có thể bị mất hoặc lộn xộn: bấm “Xem trang gốc” ở đầu mỗi trang để xem bản gốc. Trang scan (chỉ có ảnh) được hiển thị nguyên trang.</small>
@@ -478,55 +494,134 @@ async function pageImg(n, img){
   } catch {}
 }
 const padTop = () => parseFloat(getComputedStyle(flow).paddingTop) || 0;
+const paged = () => !!prefs.paged;
+/* ---- tiện ích cho chế độ lật trang ---- */
+let PW = 0, PP = 0;   // bề rộng một trang, lề trái/phải
+function layoutPaged(){
+  if (!paged()) { fin.style.columnWidth = fin.style.columnGap = fin.style.paddingLeft = fin.style.paddingRight = ''; return; }
+  PW = flow.clientWidth;
+  const cs = getComputedStyle(document.documentElement);
+  PP = prefs.mg + Math.max(parseFloat(cs.getPropertyValue('--sal')) || 0, parseFloat(cs.getPropertyValue('--sar')) || 0);
+  fin.style.paddingLeft = fin.style.paddingRight = PP + 'px';
+  fin.style.columnWidth = (PW - 2 * PP) + 'px';
+  fin.style.columnGap = (2 * PP) + 'px';
+}
+const pageNow = () => Math.round(flow.scrollLeft / PW);
+const pageCount = () => Math.max(1, Math.round(flow.scrollWidth / PW));
+const pageOfEl = el => { const r = el.getClientRects()[0] || el.getBoundingClientRect(); return Math.floor((r.left - flow.getBoundingClientRect().left + flow.scrollLeft - PP + 2) / PW); };
+function secSpan(s){
+  const a = pageOfEl(s.firstElementChild || s), nx = s.nextElementSibling;
+  const b = nx ? pageOfEl(nx.firstElementChild || nx) : pageCount();
+  return [a, Math.max(1, b - a)];
+}
+function goPageIdx(i, smooth){
+  i = Math.max(0, Math.min(pageCount() - 1, i));
+  flow.scrollTo({left: i * PW, behavior: smooth ? 'smooth' : 'auto'});
+}
+function showPgx(){
+  if (!paged() || !isText()) return;
+  const s = secAt(); if (!s) return;
+  const [a, c] = secSpan(s);
+  $('pgx').textContent = `Trang ${s.dataset.p} · ${Math.min(c, pageNow() - a + 1)}/${c}`;
+}
+function secAt(){
+  const cur = pageNow(); let best = null;
+  for (const s of fin.children) { if (pageOfEl(s.firstElementChild || s) <= cur) best = s; else break; }
+  return best;
+}
+const needMore = () => paged() ? flow.scrollWidth < flow.clientWidth * 4 : fin.scrollHeight < flow.clientHeight * 2.5;
+function goToEl(el){
+  if (paged()) goPageIdx(pageOfEl(el));
+  else flow.scrollTop = flowY(el) - flow.clientHeight / 4;
+}
 async function openFlow(n, pos = 0, mark = null){
   const tok = ++flowTok;
   busy = true;
+  layoutPaged();
   const s = await section(n); if (tok !== flowTok) return;
   fin.innerHTML = ''; fin.append(s); applyMarks(s); lo = hi = n;
-  while (fin.scrollHeight < flow.clientHeight * 2.5 && hi < doc.numPages) {
+  while (needMore() && hi < doc.numPages) {
     const t = await section(hi + 1); if (tok !== flowTok) return;
     hi++; fin.append(t); applyMarks(t);
   }
   page = n; updatePg(n);
-  const el = mark && s.querySelector(`.pin[data-id="${CSS.escape(mark.id)}"]`);
-  if (el) { flow.scrollTop = flowY(el) - flow.clientHeight / 4; flashEl(el); }
+  const el = mark && s.querySelector(`[data-id="${CSS.escape(mark.id)}"]`);
+  if (el) { goToEl(el); flashEl(el); }
+  else if (paged()) { const [a, c] = secSpan(s); goPageIdx(a + Math.min(c - 1, Math.round(pos * c))); }
   else flow.scrollTop = pos ? s.offsetTop + pos * s.offsetHeight - flow.clientHeight / 4 : s.offsetTop - padTop();
   busy = false;
   if (cur.page !== n) { cur.page = n; cur.pos = pos; putBook(cur); }
+  showPgx();
   more();
 }
 async function more(){
   if (busy || !doc || !isText()) return;
   const tok = flowTok;
-  if (flow.scrollTop + flow.clientHeight * 2.5 > flow.scrollHeight && hi < doc.numPages) {
+  const nearEnd = paged() ? flow.scrollLeft + PW * 3 > flow.scrollWidth : flow.scrollTop + flow.clientHeight * 2.5 > flow.scrollHeight;
+  const nearStart = paged() ? flow.scrollLeft < PW * 2 : flow.scrollTop < flow.clientHeight * 1.5;
+  if (nearEnd && hi < doc.numPages) {
     busy = true; const s = await section(hi + 1);
     if (tok === flowTok) { hi++; fin.append(s); applyMarks(s); }
     busy = false; if (tok === flowTok) more();
-  } else if (flow.scrollTop < flow.clientHeight * 1.5 && lo > 1) {
+  } else if (nearStart && lo > 1) {
     busy = true; const s = await section(lo - 1);
-    if (tok === flowTok) { const h0 = flow.scrollHeight, t0 = flow.scrollTop; lo--; fin.prepend(s); applyMarks(s); flow.scrollTop = t0 + flow.scrollHeight - h0; }
+    if (tok === flowTok) {
+      if (paged()) { const w0 = flow.scrollWidth, l0 = flow.scrollLeft; lo--; fin.prepend(s); applyMarks(s); flow.scrollLeft = l0 + flow.scrollWidth - w0; }
+      else { const h0 = flow.scrollHeight, t0 = flow.scrollTop; lo--; fin.prepend(s); applyMarks(s); flow.scrollTop = t0 + flow.scrollHeight - h0; }
+    }
     busy = false; if (tok === flowTok) more();
   }
 }
+function savePos(n, pos){
+  if (n !== page) { page = n; updatePg(n); }
+  cur.page = n; cur.pos = pos;
+  clearTimeout(saveT); saveT = setTimeout(() => cur && putBook(cur), 400);
+}
 function track(){
   if (!doc || !isText() || busy) return;
+  if (paged()) {
+    const s = secAt(); if (!s) return;
+    const [a, c] = secSpan(s);
+    savePos(+s.dataset.p, Math.max(0, Math.min(1, (pageNow() - a) / c)));
+    showPgx();
+    return;
+  }
   const y = flow.scrollTop + flow.clientHeight / 4;
   for (const s of fin.children) {
-    if (s.offsetTop + s.offsetHeight > y) {
-      const n = +s.dataset.p, pos = Math.max(0, Math.min(1, (y - s.offsetTop) / s.offsetHeight));
-      if (n !== page) { page = n; updatePg(n); }
-      cur.page = n; cur.pos = pos;
-      clearTimeout(saveT); saveT = setTimeout(() => cur && putBook(cur), 400);
-      return;
-    }
+    if (s.offsetTop + s.offsetHeight > y) { savePos(+s.dataset.p, Math.max(0, Math.min(1, (y - s.offsetTop) / s.offsetHeight))); return; }
   }
 }
 function restorePos(){
-  const s = fin.querySelector(`section[data-p="${page}"]`);
-  if (s) flow.scrollTop = s.offsetTop + (cur.pos || 0) * s.offsetHeight - flow.clientHeight / 4;
+  const s = fin.querySelector(`section[data-p="${page}"]`); if (!s) return;
+  if (paged()) { const [a, c] = secSpan(s); goPageIdx(a + Math.min(c - 1, Math.round((cur.pos || 0) * c))); showPgx(); }
+  else flow.scrollTop = s.offsetTop + (cur.pos || 0) * s.offsetHeight - flow.clientHeight / 4;
 }
 flow.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; track(); more(); }); }, {passive: true});
-function flowStep(dir){ flow.scrollBy({top: dir * (flow.clientHeight - prefs.fs * prefs.lh * 2.5), behavior: 'smooth'}); }
+function flowStep(dir){
+  if (paged()) return goPageIdx(pageNow() + dir, true);
+  flow.scrollBy({top: dir * (flow.clientHeight - prefs.fs * prefs.lh * 2.5), behavior: 'smooth'});
+}
+/* Vuốt ngang để lật trang, trang đi theo ngón tay */
+{
+  let sx = 0, sy = 0, sl = 0, st = 0, drag = false, lock = null, active = false;
+  flow.addEventListener('touchstart', e => {
+    active = paged() && e.touches.length === 1 && !hasSel();
+    if (!active) return;
+    const t = e.touches[0]; sx = t.clientX; sy = t.clientY; sl = flow.scrollLeft; st = Date.now(); drag = false; lock = null;
+  }, {passive: true});
+  flow.addEventListener('touchmove', e => {
+    if (!active) return;
+    const t = e.touches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (!lock && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    if (lock === 'x') { drag = true; e.preventDefault(); flow.scrollLeft = sl - dx; }
+  }, {passive: false});
+  flow.addEventListener('touchend', e => {
+    if (!active || !drag) return;
+    const dx = e.changedTouches[0].clientX - sx, fast = Date.now() - st < 300;
+    const base = Math.round(sl / PW);
+    goPageIdx(Math.abs(dx) > PW * .18 || (fast && Math.abs(dx) > 30) ? base + (dx < 0 ? 1 : -1) : base, true);
+  });
+}
 
 /* ---------- Dấu trang ---------- */
 const flowY = el => el.getBoundingClientRect().top - flow.getBoundingClientRect().top + flow.scrollTop;
@@ -538,25 +633,30 @@ function snippet(t, off){
 }
 /* Vẽ ghim trong chế độ Văn bản (gọi sau khi section đã nằm trong trang) */
 function applyMarks(s){
-  s.querySelectorAll('.pin').forEach(e => e.remove());
+  s.querySelectorAll('.pin,.pin2').forEach(e => { const p = e.parentNode; e.remove(); if (p) p.normalize(); });
   const n = +s.dataset.p, els = [...s.querySelectorAll('[data-y0]')];
   for (const m of (cur.marks || []).filter(m => m.page === n)) {
     let el = m.pi != null && els[m.pi] && !els[m.pi].classList.contains('scan') === (m.off != null) ? els[m.pi] : null;
     if (!el) { let bd = 1e9; for (const e of els) { const y0 = +e.dataset.y0, y1 = +e.dataset.y1, d = m.y < y0 - .004 ? y0 - m.y : m.y > y1 ? m.y - y1 : 0; if (d < bd) { bd = d; el = e; } } }
     if (!el) continue;
-    const pin = document.createElement('i'); pin.className = 'pin'; pin.dataset.id = m.id;
     if (el.classList.contains('scan')) {
+      const pin = document.createElement('i'); pin.className = 'pin'; pin.dataset.id = m.id;
       pin.style.left = (m.x ?? .03) * 100 + '%'; pin.style.top = m.y * 100 + '%';
       el.querySelector('.si').append(pin); continue;
     }
-    const tn = el.firstChild; if (!tn || tn.nodeType !== 3) continue;
-    const len = tn.length, y0 = +el.dataset.y0, y1 = +el.dataset.y1;
+    const len = el.textContent.length, y0 = +el.dataset.y0, y1 = +el.dataset.y1;
     let off = (el === els[m.pi] && m.off != null) ? m.off : Math.round(len * Math.max(0, Math.min(1, (m.y - y0) / Math.max(.001, y1 - y0))));
-    off = Math.max(0, Math.min(len - 1, off));
-    const r = document.createRange(); r.setStart(tn, off); r.setEnd(tn, Math.min(len, off + 1));
-    const rc = r.getBoundingClientRect(), pr = el.getBoundingClientRect();
-    pin.style.left = (rc.left - pr.left) + 'px'; pin.style.top = (rc.top - pr.top) + 'px';
-    el.append(pin);
+    off = Math.max(0, Math.min(len, off));
+    // chèn ghim ngay giữa dòng chữ, để nó đi theo chữ khi đổi cỡ chữ hay lật trang
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let node, acc = 0;
+    while ((node = w.nextNode())) {
+      if (acc + node.length >= off) {
+        const after = node.splitText(off - acc), pin = document.createElement('i');
+        pin.className = 'pin2'; pin.dataset.id = m.id; after.parentNode.insertBefore(pin, after);
+        break;
+      }
+      acc += node.length;
+    }
   }
 }
 /* Lấy vài từ gần điểm chạm (chế độ Trang gốc) */
@@ -612,19 +712,19 @@ async function markFlow(x, y){
     const r = el.querySelector('img').getBoundingClientRect();
     m = {id: uid(), page: n, at: Date.now(), x: Math.max(0, Math.min(1, (x - r.left) / r.width)), y: Math.max(0, Math.min(1, (y - r.top) / r.height)), pi, text: ''};
   } else {
-    const tn = el.firstChild, t = tn ? tn.textContent : '';
-    const c = caretAt(x, y);
-    let off = c && c.startContainer === tn ? c.startOffset : 0;
+    const t = el.textContent, c = caretAt(x, y);
+    let off = 0;
+    if (c && el.contains(c.startContainer)) { const r = document.createRange(); r.selectNodeContents(el); r.setEnd(c.startContainer, c.startOffset); off = r.toString().length; }
     const y0 = +el.dataset.y0, y1 = +el.dataset.y1;
     m = {id: uid(), page: n, at: Date.now(), y: y0 + (y1 - y0) * (off / Math.max(1, t.length)), pi, off, text: snippet(t, off)};
   }
   await saveMark(m); applyMarks(s);
-  flashEl(s.querySelector(`.pin[data-id="${CSS.escape(m.id)}"]`));
+  flashEl(s.querySelector(`[data-id="${CSS.escape(m.id)}"]`));
 }
 function goMark(m){
   if (isText()) {
-    const el = fin.querySelector(`.pin[data-id="${CSS.escape(m.id)}"]`);
-    if (el) { flow.scrollTo({top: flowY(el) - flow.clientHeight / 4, behavior: 'smooth'}); flashEl(el); }
+    const el = fin.querySelector(`[data-id="${CSS.escape(m.id)}"]`);
+    if (el) { goToEl(el); flashEl(el); }
     else openFlow(m.page, 0, m);
   } else go(m.page, m.y, m.id);
 }
@@ -659,14 +759,15 @@ function applyPrefs(keep){
   fin.style.setProperty('--mg', prefs.mg + 'px');
   fin.style.setProperty('--ff', FONTS[prefs.ff] || FONTS.serif);
   rd.classList.remove('th-light', 'th-sepia', 'th-dark'); rd.classList.add('th-' + prefs.th);
+  rd.classList.toggle('paged', paged()); layoutPaged();
   try { localStorage.prefs = JSON.stringify(prefs); } catch {}
-  if (keep && isText()) { fin.querySelectorAll('section').forEach(applyMarks); restorePos(); }
+  if (keep && isText()) restorePos();
   syncPrefs();
 }
 function syncPrefs(){
   $('fsv').value = prefs.fs; $('lh').value = prefs.lh; $('mg').value = prefs.mg;
   const on = (id, v) => $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-  on('pmode', cur && cur.mode === 'page' ? 'page' : 'text'); on('pff', prefs.ff); on('pth', prefs.th);
+  on('pmode', cur && cur.mode === 'page' ? 'page' : 'text'); on('pff', prefs.ff); on('pth', prefs.th); on('pnav', paged() ? 'paged' : 'scroll');
 }
 const setFs = v => { prefs.fs = Math.max(13, Math.min(36, v)); applyPrefs(true); };
 $('aa').onclick = () => { syncPrefs(); $('prefs').classList.remove('hidden'); };
@@ -678,6 +779,13 @@ $('lh').oninput = e => { prefs.lh = +e.target.value; applyPrefs(true); };
 $('mg').oninput = e => { prefs.mg = +e.target.value; applyPrefs(true); };
 $('pff').onclick = e => { const b = e.target.closest('button'); if (b) { prefs.ff = b.dataset.v; applyPrefs(true); } };
 $('pth').onclick = e => { const b = e.target.closest('button'); if (b) { prefs.th = b.dataset.v; applyPrefs(); } };
+$('pnav').onclick = e => {
+  const b = e.target.closest('button'); if (!b || (b.dataset.v === 'paged') === paged()) return;
+  if (isText()) track();
+  prefs.paged = b.dataset.v === 'paged';
+  applyPrefs();
+  if (isText() && doc) openFlow(page, cur.pos || 0);
+};
 $('pmode').onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.v); };
 
 /* ---------- Nút điều khiển ---------- */
@@ -843,7 +951,7 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
   if (isText()) flowStep(f ? 1 : -1); else go(page + (f ? 1 : -1));
 });
-let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (isText()) { fin.querySelectorAll('section').forEach(applyMarks); restorePos(); } else render(); }, 200); });
+let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (isText()) { layoutPaged(); restorePos(); } else render(); }, 200); });
 
 /* Khởi động */
 applyPrefs();
