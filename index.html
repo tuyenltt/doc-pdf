@@ -39,7 +39,7 @@ label.btn.add{background:var(--acc);color:#fff;font-weight:600;padding:0 18px;di
 #msg{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translateX(-50%);background:#000c;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:50;max-width:90%;text-align:center}
 
 /* Trình đọc: màu nền theo lựa chọn */
-#reader{position:fixed;top:0;left:0;right:0;height:var(--appH,100%);background:#2a2d31;--rbg:#fff;--rink:#1b1b1b;--rmut:#8a8a8a;--hl:rgba(255,196,0,.3)}
+#reader{position:fixed;inset:0;background:#2a2d31;--rbg:#fff;--rink:#1b1b1b;--rmut:#8a8a8a;--hl:rgba(255,196,0,.3)}
 #reader.th-sepia{--rbg:#e6e4dd;--rink:#232321;--rmut:#7a7873}
 #reader.th-sepia #flow,#reader.th-sepia #leaf{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .16 -.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");background-size:180px 180px}
 #reader.th-dark{background:#000;--rbg:#121212;--rink:#d4d1ca;--rmut:#777;--hl:rgba(255,170,0,.22)}
@@ -1024,18 +1024,32 @@ document.addEventListener('keydown', e => {
 });
 let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (isText()) { layoutPaged(); restorePos(); } else render(); }, 200); });
 
-/* Chiều cao thật của màn hình: iOS 26 đôi khi báo thiếu khiến phía dưới có khoảng đen */
-function fitApp(){
-  const portrait = innerHeight >= innerWidth;
-  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-  const full = standalone ? (portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height)) : 0;
-  document.documentElement.style.setProperty('--appH', Math.max(innerHeight, full) + 'px');
+/* Sửa lỗi iOS (web app trên Màn hình chính): sau khi bàn phím hiện lên, vùng vẽ của app bị co lại
+   và để lại một dải đen phía dưới cho đến khi tắt hẳn app. Cách chữa: ẩn rồi hiện lại khung chính
+   để WebKit tính lại chiều cao. */
+let maxH = innerHeight;
+const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+const fullH = () => (innerHeight >= innerWidth ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height));
+function heal(force){
+  const target = Math.max(maxH, standalone ? fullH() : 0);
+  if (!force && innerHeight >= target - 4) return;
+  const st = flow.scrollTop, sl = flow.scrollLeft, vs = view.scrollTop, vl = view.scrollLeft;
+  const els = [rd, $('lib')], prev = els.map(e => e.style.display);
+  els.forEach(e => e.style.display = 'none');
+  void document.body.offsetHeight;                 // buộc trình duyệt tính lại bố cục
+  els.forEach((e, i) => e.style.display = prev[i]);
+  void document.body.offsetHeight;
+  flow.scrollTop = st; flow.scrollLeft = sl; view.scrollTop = vs; view.scrollLeft = vl;
+  scrollTo(0, 0);
+  setTimeout(() => { maxH = Math.max(maxH, innerHeight); if (isText() && paged()) { layoutPaged(); restorePos(); } }, 60);
 }
-fitApp();
-addEventListener('resize', fitApp); addEventListener('orientationchange', () => setTimeout(fitApp, 300));
-if (window.visualViewport) visualViewport.addEventListener('resize', fitApp);
-document.addEventListener('focusout', () => setTimeout(() => { fitApp(); scrollTo(0, 0); }, 100));
-// nền của trang trùng màu thanh công cụ, để nếu iOS vẫn chừa khoảng trống thì không bị đen
+addEventListener('resize', () => { maxH = Math.max(maxH, innerHeight); });
+addEventListener('orientationchange', () => { maxH = 0; setTimeout(() => { maxH = innerHeight; }, 400); });
+document.addEventListener('focusout', () => setTimeout(heal, 140));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(heal, 200); });
+addEventListener('pageshow', () => setTimeout(heal, 300));
+setTimeout(heal, 500);
+// nếu vẫn còn khoảng trống thì cho trùng màu thanh công cụ
 document.documentElement.style.background = '#1d2b3a';
 
 /* Khởi động */

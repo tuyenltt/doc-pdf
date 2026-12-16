@@ -1,5 +1,5 @@
 // Lưu toàn bộ ứng dụng vào máy để chạy offline
-const CACHE = 'docpdf-v9';
+const CACHE = 'docpdf-v10';
 const DICT_CACHE = 'docpdf-dict-1';   // từ điển để riêng, cập nhật app không phải tải lại
 const FILES = ['./', 'index.html', 'pdf.min.js', 'pdf.worker.min.js', 'manifest.json', 'icon-180.png', 'icon-512.png'];
 
