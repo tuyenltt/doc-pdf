@@ -808,11 +808,19 @@ document.addEventListener('selectionchange', () => {
 function sayIt(){
   if (speaking()) { speechSynthesis.cancel(); return; }
   if (!selText) return;
+  // xin iOS phát như âm thanh media (để kêu được cả khi bật chế độ im lặng, trên iOS 17+)
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+  speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(selText);
-  u.lang = 'en-US'; if (voice) u.voice = voice; u.rate = .9;
-  u.onstart = () => dspk.classList.add('on');
-  u.onend = u.onerror = () => { dspk.classList.remove('on'); if (!hasSel()) dic.classList.add('hidden'); };
+  u.lang = 'en-US'; u.rate = .9; u.volume = 1;
+  if (voice && voice.localService) u.voice = voice;   // chỉ dùng giọng đã có sẵn trong máy
+  let started = false;
+  u.onstart = () => { started = true; dspk.classList.add('on'); };
+  u.onend = () => { dspk.classList.remove('on'); if (!hasSel()) dic.classList.add('hidden'); };
+  u.onerror = e => { dspk.classList.remove('on'); if (e.error !== 'interrupted' && e.error !== 'canceled') toast('Không phát được giọng đọc (' + e.error + ')', 3500); };
   speechSynthesis.speak(u);
+  if (speechSynthesis.paused) speechSynthesis.resume();
+  setTimeout(() => { if (!started && !speechSynthesis.speaking) toast('Chưa nghe thấy? Hãy tắt chế độ Im lặng và tăng âm lượng', 4000); }, 2000);
 }
 async function copyIt(){
   try { await navigator.clipboard.writeText(selText); toast('Đã chép', 1200); } catch { toast('Không chép được'); }
