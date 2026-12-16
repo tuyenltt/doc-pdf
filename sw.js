@@ -1,6 +1,6 @@
 // Lưu toàn bộ ứng dụng vào máy để chạy offline
-const CACHE = 'docpdf-v2';
-const FILES = ['./', 'index.html', 'pdf.min.js', 'pdf.worker.min.js', 'manifest.json', 'icon-180.png', 'icon-512.png'];
+const CACHE = 'docpdf-v3';
+const FILES = ["./", "index.html", "pdf.min.js", "pdf.worker.min.js", "manifest.json", "icon-180.png", "icon-512.png"];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -18,5 +18,8 @@ self.addEventListener('fetch', e => {
     );
     return;
   }
-  e.respondWith(caches.match(e.request, {ignoreSearch: true}).then(r => r || fetch(e.request)));
+  e.respondWith(caches.match(e.request, {ignoreSearch: true}).then(r => r || fetch(e.request).then(res => {
+    if (res.ok) { const c = res.clone(); caches.open(CACHE).then(k => k.put(e.request, c)); }
+    return res;
+  })));
 });

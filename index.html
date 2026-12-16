@@ -26,7 +26,7 @@ button,label.btn{font:inherit;color:inherit;background:none;border:0;cursor:poin
 #lib h1{font-size:30px;line-height:1.1;margin:0;flex:1;letter-spacing:-.5px}
 label.btn.add{background:var(--acc);color:#fff;font-weight:600;padding:0 18px;display:inline-flex;align-items:center}
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:18px}
-.book{position:relative;background:none;padding:0;text-align:left;display:block;width:100%}
+.book{position:relative;background:none;padding:0;text-align:left;display:block;width:100%;cursor:pointer}
 .book .cov{aspect-ratio:3/4;background:var(--card);border-radius:8px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.15);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px}
 .book img{width:100%;height:100%;object-fit:cover;display:block}
 .book .t{font-size:14px;font-weight:600;margin-top:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
@@ -38,48 +38,83 @@ label.btn.add{background:var(--acc);color:#fff;font-weight:600;padding:0 18px;di
 #empty b{display:block;font-size:20px;color:var(--ink);margin-bottom:6px}
 #msg{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translateX(-50%);background:#000c;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:50;max-width:90%;text-align:center}
 
-/* Trình đọc */
-#reader{position:fixed;inset:0;background:#2a2d31;display:flex;flex-direction:column}
-#reader.night{background:#000}
-#view{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;display:flex;touch-action:pan-x pan-y}
-#view{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+/* Trình đọc: màu nền theo lựa chọn */
+#reader{position:fixed;inset:0;background:#2a2d31;--rbg:#fff;--rink:#1b1b1b;--rmut:#8a8a8a;--hl:rgba(255,196,0,.3)}
+#reader.th-sepia{--rbg:#f4ecd8;--rink:#3b2f20;--rmut:#8c7a5e}
+#reader.th-dark{background:#000;--rbg:#121212;--rink:#d4d1ca;--rmut:#777;--hl:rgba(255,170,0,.22)}
+#reader.th-dark canvas,#reader.th-dark .scan img{filter:invert(.92) hue-rotate(180deg)}
+#reader.th-sepia canvas,#reader.th-sepia .scan img{filter:sepia(.35)}
+
+/* Chế độ Trang gốc */
+#view{position:absolute;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;display:flex;touch-action:pan-x pan-y}
+#view,#flow{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 #pw{position:relative;margin:auto;flex:none}
 #view canvas{display:block;background:#fff;box-shadow:0 0 12px rgba(0,0,0,.4)}
-#reader.night canvas{filter:invert(1) hue-rotate(180deg)}
 .mk{position:absolute;left:0;right:0;background:rgba(255,196,0,.32);border-left:5px solid #d9482b;pointer-events:none}
-.mk::after{content:"";position:absolute;right:6px;top:50%;width:12px;height:16px;transform:translateY(-50%);background:#d9482b;clip-path:polygon(0 0,100% 0,100% 100%,50% 72%,0 100%)}
-.mk.flash{animation:fl 1.6s ease-out}
-@keyframes fl{0%,40%{background:rgba(255,120,0,.75)}100%{background:rgba(255,196,0,.32)}}
-#reader.marking #view{cursor:crosshair}
-#reader.marking #mkbtn{background:#d9482b}
+.mk::after,.mk2::after{content:"";position:absolute;right:6px;top:50%;width:12px;height:16px;transform:translateY(-50%);background:#d9482b;clip-path:polygon(0 0,100% 0,100% 100%,50% 72%,0 100%)}
+.mk.flash,.flash{animation:fl 1.6s ease-out}
+@keyframes fl{0%,40%{background:rgba(255,120,0,.6)}}
+
+/* Chế độ Văn bản (dàn chữ lại như máy đọc sách) */
+#flow{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--rbg);color:var(--rink);padding:calc(env(safe-area-inset-top) + 60px) 0 calc(env(safe-area-inset-bottom) + 80px)}
+#fin{max-width:38em;margin:0 auto;padding:0 calc(var(--mg,20px) + env(safe-area-inset-right)) 0 calc(var(--mg,20px) + env(safe-area-inset-left));font-family:var(--ff);font-size:var(--fs,19px);line-height:var(--lh,1.7)}
+#fin p,#fin h3{position:relative;margin:0 0 .75em;padding-right:4px}
+#fin p{text-align:justify;-webkit-hyphens:auto;hyphens:auto;overflow-wrap:anywhere;line-break:strict}
+#fin h3{font-size:1.18em;line-height:1.35;margin:1.1em 0 .55em}
+#fin .mk2{background:var(--hl);box-shadow:-8px 0 0 var(--hl),inset 0 0 0 0;border-left:4px solid #d9482b;margin-left:-12px;padding-left:8px;padding-right:26px}
+.pn{display:flex;justify-content:space-between;align-items:center;gap:8px;font:13px/1.3 -apple-system,sans-serif;color:var(--rmut);border-top:1px solid color-mix(in srgb,var(--rmut) 35%,transparent);margin:1.4em 0 .9em;padding-top:4px}
+.pn button{font-size:13px;color:var(--acc);min-height:36px;padding:0 4px}
+.scan img{width:100%;display:block;border-radius:3px;background:#fff}
+.scan small{display:block;font:12px/1.4 -apple-system,sans-serif;color:var(--rmut);margin:6px 0 14px}
+.marking #view,.marking #flow{cursor:crosshair}
+.marking #mkbtn{background:#d9482b}
+
+/* Thanh công cụ */
+.tb{position:absolute;left:0;right:0;background:color-mix(in srgb,var(--bar) 94%,transparent);color:var(--barink);display:flex;align-items:center;gap:2px;z-index:5;transition:transform .2s}
+#top{top:0;padding:env(safe-area-inset-top) calc(env(safe-area-inset-right) + 4px) 0 calc(env(safe-area-inset-left) + 4px)}
+#top .ti{flex:1;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+#bot{bottom:0;padding:6px calc(env(safe-area-inset-right) + 6px) calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 6px)}
+#bot input[type=range]{flex:1;accent-color:var(--acc);min-width:40px;height:44px}
+#pg{font-size:14px;min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
+.ui-off #top{transform:translateY(-100%)}
+.ui-off #bot{transform:translateY(100%)}
+.tb button{font-size:20px}
 .tb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;vertical-align:middle}
-#marks{position:fixed;inset:0;background:#0007;z-index:15;display:flex;align-items:flex-end;justify-content:center}
-#marks .sh{background:var(--card);color:var(--ink);width:min(560px,100%);max-height:75%;display:flex;flex-direction:column;border-radius:16px 16px 0 0;padding-bottom:env(safe-area-inset-bottom)}
-#marks header{display:flex;align-items:center;padding:8px 8px 8px 18px;border-bottom:1px solid rgba(127,127,127,.25)}
-#marks header b{flex:1;font-size:17px}
-#mlist{overflow:auto;-webkit-overflow-scrolling:touch}
+#aa{font-family:Georgia,serif;font-size:20px}
+#busy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;pointer-events:none;font-size:14px}
+
+/* Bảng chọn dạng tấm trượt */
+.ov{position:fixed;inset:0;background:#0007;z-index:15;display:flex;align-items:flex-end;justify-content:center}
+.sh{background:var(--card);color:var(--ink);width:min(560px,100%);max-height:80%;display:flex;flex-direction:column;border-radius:16px 16px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+.sh header{display:flex;align-items:center;padding:6px 8px 6px 18px;border-bottom:1px solid rgba(127,127,127,.25)}
+.sh header b{flex:1;font-size:17px}
+#mlist,.pp{overflow:auto;-webkit-overflow-scrolling:touch}
 .mi{display:flex;align-items:center;gap:8px;padding:4px 8px 4px 18px;border-bottom:1px solid rgba(127,127,127,.15)}
 .mi .go{flex:1;text-align:left;padding:8px 0;display:block}
 .mi .go b{font-size:13px;color:var(--acc);display:block}
 .mi .go span{font-size:15px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
 .mi .x{color:var(--muted);font-size:20px}
-.mi .x.armed{color:#fff;background:#d9482b}
+.mi .x.armed{color:#fff;background:#d9482b;font-size:15px}
 #mempty{padding:28px 18px;color:var(--muted);text-align:center}
-.tb{position:absolute;left:0;right:0;background:color-mix(in srgb,var(--bar) 92%,transparent);color:var(--barink);display:flex;align-items:center;gap:4px;z-index:5;transition:transform .2s}
-#top{top:0;padding:env(safe-area-inset-top) calc(env(safe-area-inset-right) + 6px) 0 calc(env(safe-area-inset-left) + 6px)}
-#top .ti{flex:1;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
-#bot{bottom:0;padding:6px calc(env(safe-area-inset-right) + 6px) calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 6px);flex-wrap:nowrap}
-#bot input[type=range]{flex:1;accent-color:var(--acc);min-width:40px;height:44px}
-#pg{font-size:14px;min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
-#reader.ui-off #top{transform:translateY(-100%)}
-#reader.ui-off #bot{transform:translateY(100%)}
-.tb button{font-size:20px}
-#busy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;pointer-events:none;font-size:14px}
+.pp{padding:12px 18px 18px;display:grid;gap:14px}
+.seg{display:flex;background:rgba(127,127,127,.15);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;font-size:15px;padding:0 6px}
+.seg button.on{background:var(--acc);color:#fff;font-weight:600}
+.row{display:flex;align-items:center;gap:10px}
+.row>span{width:6.5em;font-size:15px;color:var(--muted)}
+.row input{flex:1;accent-color:var(--acc);height:44px}
+.row output{min-width:2.5em;text-align:center;font-variant-numeric:tabular-nums;font-weight:600}
+.row button{background:rgba(127,127,127,.15);font-size:17px}
+#pth button[data-v=light]{background:#fff;color:#1b1b1b}
+#pth button[data-v=sepia]{background:#f4ecd8;color:#3b2f20}
+#pth button[data-v=dark]{background:#121212;color:#ddd}
+#pth button.on{outline:3px solid var(--acc);outline-offset:-3px}
+.pp small{color:var(--muted);font-size:13px;line-height:1.45}
 #jump{position:fixed;inset:0;background:#0008;z-index:20;display:flex;align-items:center;justify-content:center}
 #jump form{background:var(--card);color:var(--ink);padding:20px;border-radius:14px;width:min(320px,90%)}
 #jump input{font-size:16px;width:100%;padding:10px;border-radius:8px;border:1px solid var(--muted);background:var(--bg);color:var(--ink);margin:10px 0}
-#jump .row{display:flex;gap:8px;justify-content:flex-end}
-#jump .row button{padding:0 16px}
+#jump .row2{display:flex;gap:8px;justify-content:flex-end}
+#jump .row2 button{padding:0 16px}
 #jump .ok{background:var(--acc);color:#fff}
 </style>
 </head>
@@ -95,30 +130,46 @@ label.btn.add{background:var(--acc);color:#fff;font-weight:600;padding:0 18px;di
 </section>
 
 <section id="reader" class="hidden">
+  <div id="view"><div id="pw"><canvas id="cv"></canvas><div id="ml"></div></div></div>
+  <div id="flow" class="hidden"><div id="fin"></div></div>
   <div id="top" class="tb">
     <button id="back" aria-label="Về thư viện">‹ Sách</button>
     <div class="ti" id="title"></div>
+    <button id="aa" aria-label="Cỡ chữ và hiển thị">Aa</button>
     <button id="mkbtn" aria-label="Đánh dấu dòng"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/><path d="M12 7v6M9 10h6"/></svg></button>
     <button id="mlbtn" aria-label="Danh sách dấu trang"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></svg></button>
-    <button id="night" aria-label="Chế độ tối">◐</button>
   </div>
-  <div id="view"><div id="pw"><canvas id="cv"></canvas><div id="ml"></div></div></div>
   <div id="busy" class="hidden">Đang tải…</div>
   <div id="bot" class="tb">
     <button id="prev" aria-label="Trang trước">◀</button>
     <input id="slider" type="range" min="1" value="1" aria-label="Chọn trang">
     <button id="pg">1 / 1</button>
     <button id="next" aria-label="Trang sau">▶</button>
-    <button id="zout" aria-label="Thu nhỏ">−</button>
-    <button id="zin" aria-label="Phóng to">+</button>
+    <button id="zout" aria-label="Nhỏ hơn">−</button>
+    <button id="zin" aria-label="Lớn hơn">+</button>
   </div>
 </section>
 
-<div id="jump" class="hidden">
-  <form id="jf"><b>Đi tới trang</b><input id="ji" type="number" inputmode="numeric" min="1"><div class="row"><button type="button" id="jc">Huỷ</button><button class="ok">Đi</button></div></form>
+<div id="prefs" class="ov hidden">
+  <div class="sh"><header><b>Hiển thị</b><button id="pclose" aria-label="Đóng">✕</button></header>
+    <div class="pp">
+      <div class="seg" id="pmode"><button data-v="text">Văn bản (dễ đọc)</button><button data-v="page">Trang gốc</button></div>
+      <div class="row"><span>Cỡ chữ</span><button id="fsm" aria-label="Chữ nhỏ hơn">A−</button><output id="fsv">19</output><button id="fsp" aria-label="Chữ lớn hơn">A+</button></div>
+      <div class="row"><span>Giãn dòng</span><input type="range" id="lh" min="1.3" max="2.3" step="0.1"></div>
+      <div class="row"><span>Lề hai bên</span><input type="range" id="mg" min="8" max="48" step="4"></div>
+      <div class="seg" id="pff"><button data-v="serif" style="font-family:Georgia,serif">Có chân</button><button data-v="sans">Không chân</button></div>
+      <div class="seg" id="pth"><button data-v="light">Sáng</button><button data-v="sepia">Giấy</button><button data-v="dark">Tối</button></div>
+      <small>Chế độ Văn bản lấy chữ từ PDF và dàn lại vừa màn hình. Hình vẽ, bảng biểu có thể bị mất hoặc lộn xộn: bấm “Xem trang gốc” ở đầu mỗi trang để xem bản gốc. Trang scan (chỉ có ảnh) được hiển thị nguyên trang.</small>
+    </div>
+  </div>
 </div>
-<div id="marks" class="hidden">
+
+<div id="marks" class="ov hidden">
   <div class="sh"><header><b>Dấu trang</b><button id="mclose" aria-label="Đóng">✕</button></header><div id="mlist"></div></div>
+</div>
+
+<div id="jump" class="hidden">
+  <form id="jf"><b>Đi tới trang</b><input id="ji" type="number" inputmode="numeric" min="1"><div class="row2"><button type="button" id="jc">Huỷ</button><button class="ok">Đi</button></div></form>
 </div>
 <div id="msg" class="hidden"></div>
 
@@ -126,8 +177,10 @@ label.btn.add{background:var(--acc);color:#fff;font-weight:600;padding:0 18px;di
 <script>
 {
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js';
+const PDFOPT = {};
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 /* ---------- IndexedDB ---------- */
 let dbp;
@@ -152,6 +205,11 @@ const putFile = (id, data) => tx('files', 'readwrite', s => s.put(data, id));
 const delBook = async id => { await tx('books','readwrite', s => s.delete(id)); await tx('files','readwrite', s => s.delete(id)); };
 
 function toast(t, ms = 2500){ const m = $('msg'); m.textContent = t; m.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => m.classList.add('hidden'), ms); }
+
+/* ---------- Tuỳ chọn hiển thị (lưu trên máy) ---------- */
+const FONTS = {serif: '"Hiragino Mincho ProN","Yu Mincho","Noto Serif",Georgia,"Times New Roman",serif', sans: '-apple-system,"Hiragino Sans","Helvetica Neue",Arial,sans-serif'};
+let prefs = {fs: 19, lh: 1.7, mg: 20, ff: 'serif', th: 'light'};
+try { Object.assign(prefs, JSON.parse(localStorage.prefs || '{}')); } catch {}
 
 /* ---------- Thư viện ---------- */
 let books = [];
@@ -184,18 +242,18 @@ $('file').addEventListener('change', async e => {
     toast('Đang thêm: ' + f.name, 60000);
     try {
       const buf = await f.arrayBuffer();
-      const doc = await pdfjsLib.getDocument({data: buf.slice(0)}).promise;
+      const d = await pdfjsLib.getDocument({...PDFOPT, data: buf.slice(0)}).promise;
       let thumb = '';
       try {
-        const pg = await doc.getPage(1), v = pg.getViewport({scale: 1}), s = 300 / v.width, vp = pg.getViewport({scale: s});
+        const pg = await d.getPage(1), v = pg.getViewport({scale: 1}), vp = pg.getViewport({scale: 300 / v.width});
         const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
         await pg.render({canvasContext: c.getContext('2d'), viewport: vp}).promise;
         thumb = c.toDataURL('image/jpeg', .7);
       } catch {}
-      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      const id = uid();
       await putFile(id, new Blob([buf], {type: 'application/pdf'}));
-      await putBook({id, name: f.name.replace(/\.pdf$/i, ''), pages: doc.numPages, page: 1, thumb, added: Date.now(), size: f.size});
-      doc.destroy();
+      await putBook({id, name: f.name.replace(/\.pdf$/i, ''), pages: d.numPages, page: 1, thumb, added: Date.now(), size: f.size});
+      d.destroy();
     } catch (err) { toast('Không mở được: ' + f.name); console.error(err); await new Promise(r => setTimeout(r, 1500)); }
   }
   $('msg').classList.add('hidden');
@@ -203,47 +261,61 @@ $('file').addEventListener('change', async e => {
 });
 
 /* ---------- Trình đọc ---------- */
-let doc = null, cur = null, page = 1, zoom = 1, task = null, rendering = Promise.resolve();
-const view = $('view'), cv = $('cv'), rd = $('reader');
-try { if (localStorage.night === '1') rd.classList.add('night'); } catch {}
+let doc = null, cur = null, page = 1, zoom = 1, task = null;
+const view = $('view'), cv = $('cv'), rd = $('reader'), flow = $('flow'), fin = $('fin'), ml = $('ml');
+const isText = () => cur && cur.mode !== 'page';
 
 async function openBook(id){
   cur = books.find(b => b.id === id); if (!cur) return;
   $('busy').classList.remove('hidden');
-  $('lib').classList.add('hidden'); rd.classList.remove('hidden', 'ui-off');
+  $('lib').classList.add('hidden'); rd.classList.remove('hidden', 'ui-off', 'marking');
   $('title').textContent = cur.name;
+  fin.innerHTML = ''; textCache.clear();
   try {
     const blob = await getFile(id);
-    doc = await pdfjsLib.getDocument({data: new Uint8Array(await blob.arrayBuffer())}).promise;
+    doc = await pdfjsLib.getDocument({...PDFOPT, data: new Uint8Array(await blob.arrayBuffer())}).promise;
   } catch (err) { toast('Không đọc được file'); console.error(err); return closeBook(); }
   $('slider').max = doc.numPages;
   page = Math.min(cur.page || 1, doc.numPages); zoom = 1;
   cur.opened = Date.now(); putBook(cur);
-  render();
+  $('busy').classList.add('hidden');
+  setMode(cur.mode || 'text', null, true);
 }
 function closeBook(){
   if (task) task.cancel();
+  flowTok++;
   if (doc) doc.destroy(); doc = null;
   rd.classList.add('hidden'); $('lib').classList.remove('hidden');
+  ['prefs', 'marks', 'jump'].forEach(i => $(i).classList.add('hidden'));
   showLib();
 }
+function updatePg(n){ $('pg').textContent = n + ' / ' + doc.numPages; $('slider').value = n; }
 
+function setMode(md, n, first){
+  if (!first && cur.mode === md && n == null) return;
+  if (!first && isText()) track();
+  cur.mode = md; putBook(cur);
+  const tm = md !== 'page';
+  view.classList.toggle('hidden', tm); flow.classList.toggle('hidden', !tm);
+  if (n != null) page = n;
+  if (tm) openFlow(page, n != null ? 0 : (cur.pos || 0));
+  else { view.scrollTo(0, 0); render(); }
+  syncPrefs();
+}
+
+/* ===== Chế độ Trang gốc ===== */
 async function render(){
-  if (!doc) return;
-  if (task) { task.cancel(); }
+  if (!doc || isText()) return;
+  if (task) task.cancel();
   const n = page;
-  $('busy').classList.add('hidden');
-  $('pg').textContent = n + ' / ' + doc.numPages;
-  $('slider').value = n;
+  updatePg(n);
   const pg = await doc.getPage(n);
   if (n !== page || !doc) return;
   const v1 = pg.getViewport({scale: 1});
   const W = view.clientWidth, H = view.clientHeight;
-  const fit = Math.min(W / v1.width, H / v1.height);
-  const css = fit * zoom;
+  const css = Math.min(W / v1.width, H / v1.height) * zoom;
   let dpr = window.devicePixelRatio || 1;
-  const maxPx = 16e6; // giới hạn canvas của iOS
-  while (v1.width * css * dpr * v1.height * css * dpr > maxPx && dpr > .5) dpr *= .8;
+  while (v1.width * css * dpr * v1.height * css * dpr > 16e6 && dpr > .5) dpr *= .8; // giới hạn canvas của iOS
   const vp = pg.getViewport({scale: css * dpr});
   const off = document.createElement('canvas');
   off.width = Math.floor(vp.width); off.height = Math.floor(vp.height);
@@ -258,7 +330,7 @@ async function render(){
   off.width = off.height = 0;
   drawMarks();
   if (pendingY != null) { const y = pendingY, id = pendingId; pendingY = pendingId = null; scrollToY(y, id); }
-  if (cur.page !== n) { cur.page = n; putBook(cur); }
+  if (cur.page !== n) { cur.page = n; cur.pos = 0; putBook(cur); }
 }
 let pendingY = null, pendingId = null;
 function go(n, y, id){
@@ -269,19 +341,184 @@ function go(n, y, id){
   if (y != null) { pendingY = y; pendingId = id; }
   render();
 }
-
-/* ---------- Dấu trang theo dòng ---------- */
-const ml = $('ml');
+function setZoom(z){ zoom = Math.max(1, Math.min(4, z)); render(); toast(Math.round(zoom * 100) + '%', 800); }
 function drawMarks(){
-  const ms = (cur.marks || []).filter(m => m.page === page);
-  ml.innerHTML = ms.map(m => `<div class="mk" data-id="${esc(m.id)}" style="top:${m.y * 100}%;height:${Math.max(m.h, .012) * 100}%"></div>`).join('');
+  ml.innerHTML = (cur.marks || []).filter(m => m.page === page)
+    .map(m => `<div class="mk" data-id="${esc(m.id)}" style="top:${m.y * 100}%;height:${Math.max(m.h, .012) * 100}%"></div>`).join('');
 }
 function scrollToY(y, id){
   const h = cv.getBoundingClientRect().height;
   view.scrollTo({top: Math.max(0, y * h - view.clientHeight / 3), behavior: 'smooth'});
-  if (id) { const el = ml.querySelector(`[data-id="${CSS.escape(id)}"]`); if (el) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } }
+  if (id) flashEl(ml.querySelector(`[data-id="${CSS.escape(id)}"]`));
 }
-/* Tìm dòng chữ gần điểm chạm nhất (nếu PDF có lớp chữ) */
+function flashEl(el){ if (!el) return; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+
+/* ===== Lấy chữ từ PDF và dàn lại thành đoạn văn ===== */
+const CJK = /[⺀-鿿豈-﫿＀-￯　-〿가-힯]/;
+const BUL = /^([•・●○■□◆◇▪※*]|[\-–—]\s|\(?\d{1,3}[\.\)）]\s|[①-⑳]|[a-zA-Z][\.\)]\s)/;
+const PNUM = /^[\-–—\s]*(page|trang|p\.)?\s*\d{1,4}(\s*\/\s*\d{1,4})?[\-–—\s]*$/i;
+const med = a => { if (!a.length) return 0; const b = [...a].sort((x, y) => x - y); return b[b.length >> 1]; };
+const pct = (a, p) => { const b = [...a].sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(b.length * p))]; };
+const textCache = new Map();
+
+async function extract(n){
+  if (textCache.has(n)) return textCache.get(n);
+  const pg = await doc.getPage(n), vp = pg.getViewport({scale: 1}), tc = await pg.getTextContent();
+  const H = vp.height, its = [];
+  for (const it of tc.items) {
+    if (!it.str || !it.str.trim()) continue;
+    const t = it.transform, [x, y] = vp.convertToViewportPoint(t[4], t[5]);
+    its.push({x, y, w: it.width || 0, s: Math.hypot(t[2], t[3]) || it.height || 10, str: it.str});
+  }
+  // gom thành dòng
+  its.sort((a, b) => a.y - b.y || a.x - b.x);
+  let lines = [];
+  for (const it of its) {
+    let L = null;
+    for (let k = lines.length - 1; k >= 0 && k >= lines.length - 3; k--)
+      if (Math.abs(lines[k].y - it.y) < Math.min(lines[k].s, it.s) * .45) { L = lines[k]; break; }
+    if (!L) lines.push(L = {y: it.y, s: it.s, items: []});
+    L.items.push(it); L.s = Math.max(L.s, it.s);
+  }
+  for (const L of lines) {
+    L.items.sort((a, b) => a.x - b.x);
+    let txt = '', end = -1e9;
+    for (const it of L.items) {
+      if (txt) { const a = txt.slice(-1), b = it.str[0];
+        if (it.x - end > it.s * .2 && a !== ' ' && b !== ' ' && !(CJK.test(a) && CJK.test(b))) txt += ' '; }
+      txt += it.str; end = Math.max(end, it.x + it.w);
+    }
+    L.text = txt.replace(/\s+/g, ' ').trim(); L.x0 = L.items[0].x; L.x1 = end;
+    L.top = L.y - L.s; L.bot = L.y + L.s * .3;
+  }
+  // bỏ số trang ở đầu/cuối trang
+  lines = lines.filter(l => l.text && !(PNUM.test(l.text) && (l.top < H * .1 || l.bot > H * .9)));
+  const chars = lines.reduce((s, l) => s + l.text.length, 0);
+  if (chars < 30) { const r = {paras: [], scan: true, ratio: vp.width / vp.height}; textCache.set(n, r); return r; }
+  // thông số của thân bài
+  const S = med(lines.map(l => l.s)) || 10;
+  const gaps = []; for (let i = 1; i < lines.length; i++) { const g = lines[i].y - lines[i - 1].y; if (g > 0 && g < S * 3) gaps.push(g); }
+  const D = med(gaps) || S * 1.4;
+  const Lm = pct(lines.map(l => l.x0), .1), Rm = pct(lines.map(l => l.x1), .9), W = Math.max(1, Rm - Lm);
+  // chia đoạn
+  const groups = []; let P = null, prev = null;
+  for (const l of lines) {
+    const big = l.s > S * 1.18;
+    let brk = !P;
+    if (!brk) {
+      const gap = l.y - prev.y;
+      if (gap > D * 1.45 || gap < 0) brk = true;
+      else if (big !== (prev.s > S * 1.18)) brk = true;
+      else if (prev.x1 < Rm - W * .15) brk = true;                       // dòng trước ngắn = hết đoạn
+      else if (l.x0 > Lm + S * .8 && prev.x0 < Lm + S * .5) brk = true;    // thụt đầu dòng
+      else if (BUL.test(l.text)) brk = true;                              // gạch đầu dòng
+    }
+    if (brk) groups.push(P = {lines: [], big});
+    P.lines.push(l); prev = l;
+  }
+  const paras = groups.map(G => {
+    let t = '';
+    for (const l of G.lines) {
+      if (!t) { t = l.text; continue; }
+      const a = t.slice(-1), b = l.text[0];
+      if (a === '-' && /\p{L}/u.test(t.slice(-2, -1)) && /\p{Ll}/u.test(b)) t = t.slice(0, -1) + l.text; // nối từ bị ngắt
+      else if (CJK.test(a) || CJK.test(b)) t += l.text;
+      else t += ' ' + l.text;
+    }
+    const f = G.lines[0], z = G.lines[G.lines.length - 1];
+    return {h: G.big && t.length < 140, t, y0: Math.max(0, f.top / H), y1: Math.min(1, z.bot / H)};
+  });
+  const r = {paras}; textCache.set(n, r); return r;
+}
+
+/* ===== Chế độ Văn bản ===== */
+let flowTok = 0, lo = 1, hi = 1, busy = false, raf = 0, saveT = 0;
+async function section(n){
+  const d = await extract(n);
+  const s = document.createElement('section'); s.dataset.p = n;
+  let h = `<div class="pn"><span>Trang ${n}</span><button data-orig="${n}">Xem trang gốc</button></div>`;
+  if (d.scan) h += `<div class="scan" data-y0="0" data-y1="1"><img alt="Trang ${n}" style="aspect-ratio:${d.ratio}"><small>Trang này là ảnh (không có lớp chữ) nên hiển thị nguyên trang.</small></div>`;
+  else h += d.paras.map(p => `<${p.h ? 'h3' : 'p'} data-y0="${p.y0.toFixed(4)}" data-y1="${p.y1.toFixed(4)}">${esc(p.t)}</${p.h ? 'h3' : 'p'}>`).join('');
+  s.innerHTML = h;
+  if (d.scan) pageImg(n, s.querySelector('img'));
+  applyMarks(s);
+  return s;
+}
+async function pageImg(n, img){
+  try {
+    const pg = await doc.getPage(n), v = pg.getViewport({scale: 1});
+    const w = Math.min(1600, (fin.clientWidth || 360) * (window.devicePixelRatio || 1));
+    const vp = pg.getViewport({scale: w / v.width});
+    const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+    await pg.render({canvasContext: c.getContext('2d'), viewport: vp}).promise;
+    img.src = c.toDataURL('image/jpeg', .85); c.width = c.height = 0;
+  } catch {}
+}
+const padTop = () => parseFloat(getComputedStyle(flow).paddingTop) || 0;
+async function openFlow(n, pos = 0, mark = null){
+  const tok = ++flowTok;
+  busy = true;
+  const s = await section(n); if (tok !== flowTok) return;
+  fin.innerHTML = ''; fin.append(s); lo = hi = n;
+  while (fin.scrollHeight < flow.clientHeight * 2.5 && hi < doc.numPages) {
+    const t = await section(hi + 1); if (tok !== flowTok) return;
+    hi++; fin.append(t);
+  }
+  page = n; updatePg(n);
+  const el = mark && s.querySelector(`[data-mid~="${CSS.escape(mark.id)}"]`);
+  if (el) { flow.scrollTop = el.offsetTop - flow.clientHeight / 4; flashEl(el); }
+  else flow.scrollTop = pos ? s.offsetTop + pos * s.offsetHeight - flow.clientHeight / 4 : s.offsetTop - padTop();
+  busy = false;
+  if (cur.page !== n) { cur.page = n; cur.pos = pos; putBook(cur); }
+  more();
+}
+async function more(){
+  if (busy || !doc || !isText()) return;
+  const tok = flowTok;
+  if (flow.scrollTop + flow.clientHeight * 2.5 > flow.scrollHeight && hi < doc.numPages) {
+    busy = true; const s = await section(hi + 1);
+    if (tok === flowTok) { hi++; fin.append(s); }
+    busy = false; if (tok === flowTok) more();
+  } else if (flow.scrollTop < flow.clientHeight * 1.5 && lo > 1) {
+    busy = true; const s = await section(lo - 1);
+    if (tok === flowTok) { const h0 = flow.scrollHeight, t0 = flow.scrollTop; lo--; fin.prepend(s); flow.scrollTop = t0 + flow.scrollHeight - h0; }
+    busy = false; if (tok === flowTok) more();
+  }
+}
+function track(){
+  if (!doc || !isText() || busy) return;
+  const y = flow.scrollTop + flow.clientHeight / 4;
+  for (const s of fin.children) {
+    if (s.offsetTop + s.offsetHeight > y) {
+      const n = +s.dataset.p, pos = Math.max(0, Math.min(1, (y - s.offsetTop) / s.offsetHeight));
+      if (n !== page) { page = n; updatePg(n); }
+      cur.page = n; cur.pos = pos;
+      clearTimeout(saveT); saveT = setTimeout(() => cur && putBook(cur), 400);
+      return;
+    }
+  }
+}
+function restorePos(){
+  const s = fin.querySelector(`section[data-p="${page}"]`);
+  if (s) flow.scrollTop = s.offsetTop + (cur.pos || 0) * s.offsetHeight - flow.clientHeight / 4;
+}
+flow.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; track(); more(); }); }, {passive: true});
+function flowStep(dir){ flow.scrollBy({top: dir * (flow.clientHeight - prefs.fs * prefs.lh * 2.5), behavior: 'smooth'}); }
+
+/* ---------- Dấu trang ---------- */
+function applyMarks(s){
+  const n = +s.dataset.p, els = [...s.querySelectorAll('[data-y0]')];
+  s.querySelectorAll('.mk2').forEach(e => { e.classList.remove('mk2'); delete e.dataset.mid; });
+  for (const m of (cur.marks || []).filter(m => m.page === n)) {
+    let best = null, bd = 1e9;
+    for (const e of els) {
+      const y0 = +e.dataset.y0, y1 = +e.dataset.y1, d = m.y < y0 - .004 ? y0 - m.y : m.y > y1 ? m.y - y1 : 0;
+      if (d < bd) { bd = d; best = e; }
+    }
+    if (best && !best.classList.contains('scan')) { best.classList.add('mk2'); best.dataset.mid = ((best.dataset.mid || '') + ' ' + m.id).trim(); }
+  }
+}
+/* Tìm dòng chữ gần điểm chạm (chế độ Trang gốc) */
 async function lineAt(n, ry){
   try {
     const pg = await doc.getPage(n), vp = pg.getViewport({scale: 1}), tc = await pg.getTextContent();
@@ -297,33 +534,44 @@ async function lineAt(n, ry){
       L.parts.push([it.transform[4], it.str]);
     }
     let best = null, bd = 1e9;
-    for (const l of lines) {
-      const d = ry < l.top ? l.top - ry : ry > l.bot ? ry - l.bot : 0;
-      if (d < bd) { bd = d; best = l; }
-    }
-    if (best && bd < .03) {
-      const text = best.parts.sort((a, b) => a[0] - b[0]).map(p => p[1]).join(' ').replace(/\s+/g, ' ').trim();
-      return {y: best.top, h: best.bot - best.top, text};
-    }
+    for (const l of lines) { const d = ry < l.top ? l.top - ry : ry > l.bot ? ry - l.bot : 0; if (d < bd) { bd = d; best = l; } }
+    if (best && bd < .03) return {y: best.top, h: best.bot - best.top, text: best.parts.sort((a, b) => a[0] - b[0]).map(p => p[1]).join(' ').replace(/\s+/g, ' ').trim()};
   } catch {}
   return null;
 }
-async function addMark(clientY){
-  const r = cv.getBoundingClientRect();
-  const ry = (clientY - r.top) / r.height;
-  if (ry < 0 || ry > 1) return;
-  const n = page, L = await lineAt(n, ry);
-  const m = {id: Date.now().toString(36), page: n, at: Date.now(),
-    y: L ? L.y : Math.max(0, ry - .012), h: L ? L.h : .024,
-    text: L && L.text ? L.text.slice(0, 120) : ''};
+async function saveMark(m){
   (cur.marks ||= []).push(m);
   await putBook(cur);
   rd.classList.remove('marking');
   if (navigator.vibrate) navigator.vibrate(15);
-  drawMarks(); scrollToY(m.y, m.id);
-  toast('Đã đánh dấu' + (m.text ? ': ' + m.text.slice(0, 40) : ' trang ' + n));
+  toast('Đã đánh dấu' + (m.text ? ': ' + m.text.slice(0, 40) + (m.text.length > 40 ? '…' : '') : ' trang ' + m.page));
 }
-$('mkbtn').onclick = () => { rd.classList.toggle('marking'); if (rd.classList.contains('marking')) toast('Chạm vào dòng muốn đánh dấu', 3000); };
+async function markPage(clientY){
+  const r = cv.getBoundingClientRect(), ry = (clientY - r.top) / r.height;
+  if (ry < 0 || ry > 1) return;
+  const L = await lineAt(page, ry);
+  const m = {id: uid(), page, at: Date.now(), y: L ? L.y : Math.max(0, ry - .012), h: L ? L.h : .024, text: L && L.text ? L.text.slice(0, 120) : ''};
+  await saveMark(m); drawMarks(); scrollToY(m.y, m.id);
+}
+async function markFlow(x, y){
+  const t = document.elementFromPoint(x, y), el = t && t.closest('#fin [data-y0]');
+  if (!el) return;
+  const s = el.closest('section'), n = +s.dataset.p;
+  let m;
+  if (el.classList.contains('scan')) {
+    const r = el.querySelector('img').getBoundingClientRect(), ry = Math.max(0, Math.min(1, (y - r.top) / r.height));
+    m = {id: uid(), page: n, at: Date.now(), y: Math.max(0, ry - .012), h: .024, text: ''};
+  } else m = {id: uid(), page: n, at: Date.now(), y: +el.dataset.y0, h: +el.dataset.y1 - +el.dataset.y0, text: el.textContent.slice(0, 120)};
+  await saveMark(m); applyMarks(s);
+  flashEl(s.querySelector(`[data-mid~="${CSS.escape(m.id)}"]`));
+}
+function goMark(m){
+  if (isText()) {
+    const s = fin.querySelector(`section[data-p="${m.page}"]`), el = s && s.querySelector(`[data-mid~="${CSS.escape(m.id)}"]`);
+    if (el) { flow.scrollTo({top: el.offsetTop - flow.clientHeight / 4, behavior: 'smooth'}); flashEl(el); }
+    else openFlow(m.page, 0, m);
+  } else go(m.page, m.y, m.id);
+}
 function showMarks(){
   const ms = (cur.marks || []).slice().sort((a, b) => a.page - b.page || a.y - b.y);
   $('mlist').innerHTML = ms.length ? ms.map(m => `
@@ -332,63 +580,116 @@ function showMarks(){
     : '<div id="mempty">Chưa có dấu trang.<br>Bấm biểu tượng dấu trang ở trên rồi chạm vào dòng, hoặc nhấn giữ lên dòng muốn đánh dấu.</div>';
   $('marks').classList.remove('hidden');
 }
+$('mkbtn').onclick = () => { rd.classList.toggle('marking'); if (rd.classList.contains('marking')) toast(isText() ? 'Chạm vào đoạn muốn đánh dấu' : 'Chạm vào dòng muốn đánh dấu', 3000); };
 $('mlbtn').onclick = showMarks;
 $('mclose').onclick = () => $('marks').classList.add('hidden');
 $('marks').addEventListener('click', async e => {
   if (e.target.id === 'marks') return $('marks').classList.add('hidden');
   const g = e.target.closest('[data-go]'), x = e.target.closest('[data-x]');
-  if (g) { const m = cur.marks.find(k => k.id === g.dataset.go); $('marks').classList.add('hidden'); if (m) go(m.page, m.y, m.id); }
+  if (g) { const m = cur.marks.find(k => k.id === g.dataset.go); $('marks').classList.add('hidden'); if (m) goMark(m); }
   if (x) {
-    if (x.classList.contains('armed')) { cur.marks = cur.marks.filter(k => k.id !== x.dataset.x); await putBook(cur); drawMarks(); showMarks(); }
-    else { x.classList.add('armed'); x.textContent = 'Xoá'; setTimeout(() => { x.classList.remove('armed'); x.textContent = '×'; }, 3000); }
+    if (x.classList.contains('armed')) {
+      cur.marks = cur.marks.filter(k => k.id !== x.dataset.x); await putBook(cur);
+      drawMarks(); fin.querySelectorAll('section').forEach(applyMarks); showMarks();
+    } else { x.classList.add('armed'); x.textContent = 'Xoá'; setTimeout(() => { x.classList.remove('armed'); x.textContent = '×'; }, 3000); }
   }
 });
-function setZoom(z){ zoom = Math.max(1, Math.min(4, z)); render(); toast(Math.round(zoom * 100) + '%', 800); }
 
+/* ---------- Bảng Hiển thị ---------- */
+function applyPrefs(keep){
+  if (keep && isText()) track();
+  fin.style.setProperty('--fs', prefs.fs + 'px');
+  fin.style.setProperty('--lh', prefs.lh);
+  fin.style.setProperty('--mg', prefs.mg + 'px');
+  fin.style.setProperty('--ff', FONTS[prefs.ff] || FONTS.serif);
+  rd.classList.remove('th-light', 'th-sepia', 'th-dark'); rd.classList.add('th-' + prefs.th);
+  try { localStorage.prefs = JSON.stringify(prefs); } catch {}
+  if (keep && isText()) restorePos();
+  syncPrefs();
+}
+function syncPrefs(){
+  $('fsv').value = prefs.fs; $('lh').value = prefs.lh; $('mg').value = prefs.mg;
+  const on = (id, v) => $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  on('pmode', cur && cur.mode === 'page' ? 'page' : 'text'); on('pff', prefs.ff); on('pth', prefs.th);
+}
+const setFs = v => { prefs.fs = Math.max(13, Math.min(36, v)); applyPrefs(true); };
+$('aa').onclick = () => { syncPrefs(); $('prefs').classList.remove('hidden'); };
+$('pclose').onclick = () => $('prefs').classList.add('hidden');
+$('prefs').addEventListener('click', e => { if (e.target.id === 'prefs') $('prefs').classList.add('hidden'); });
+$('fsm').onclick = () => setFs(prefs.fs - 1);
+$('fsp').onclick = () => setFs(prefs.fs + 1);
+$('lh').oninput = e => { prefs.lh = +e.target.value; applyPrefs(true); };
+$('mg').oninput = e => { prefs.mg = +e.target.value; applyPrefs(true); };
+$('pff').onclick = e => { const b = e.target.closest('button'); if (b) { prefs.ff = b.dataset.v; applyPrefs(true); } };
+$('pth').onclick = e => { const b = e.target.closest('button'); if (b) { prefs.th = b.dataset.v; applyPrefs(); } };
+$('pmode').onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.v); };
+
+/* ---------- Nút điều khiển ---------- */
+const toPage = n => { n = Math.max(1, Math.min(doc.numPages, n)); isText() ? openFlow(n) : go(n); };
 $('back').onclick = closeBook;
-$('prev').onclick = () => go(page - 1);
-$('next').onclick = () => go(page + 1);
-$('zin').onclick = () => setZoom(zoom * 1.25);
-$('zout').onclick = () => setZoom(zoom / 1.25);
-$('night').onclick = () => { rd.classList.toggle('night'); try { localStorage.night = rd.classList.contains('night') ? '1' : '0'; } catch {} };
+$('prev').onclick = () => toPage(page - 1);
+$('next').onclick = () => toPage(page + 1);
+$('zin').onclick = () => isText() ? (setFs(prefs.fs + 1), toast('Cỡ chữ ' + prefs.fs, 800)) : setZoom(zoom * 1.25);
+$('zout').onclick = () => isText() ? (setFs(prefs.fs - 1), toast('Cỡ chữ ' + prefs.fs, 800)) : setZoom(zoom / 1.25);
 $('slider').oninput = e => { $('pg').textContent = e.target.value + ' / ' + doc.numPages; };
-$('slider').onchange = e => go(+e.target.value);
+$('slider').onchange = e => toPage(+e.target.value);
 $('pg').onclick = () => { $('ji').value = page; $('ji').max = doc.numPages; $('jump').classList.remove('hidden'); $('ji').focus(); };
 $('jc').onclick = () => $('jump').classList.add('hidden');
-$('jf').onsubmit = e => { e.preventDefault(); $('jump').classList.add('hidden'); go(parseInt($('ji').value) || page); };
-
-/* Chạm & vuốt: chạm trái/phải = lật trang, giữa = ẩn/hiện thanh công cụ */
-let sx = 0, sy = 0, st = 0, multi = false, lp = null, lpDone = false;
-view.addEventListener('touchstart', e => {
-  multi = e.touches.length > 1; const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); lpDone = false;
-  clearTimeout(lp);
-  if (!multi) lp = setTimeout(() => { lpDone = true; addMark(sy); }, 550); // nhấn giữ = đánh dấu
-}, {passive: true});
-view.addEventListener('touchmove', e => { const t = e.touches[0]; if (Math.abs(t.clientX - sx) > 10 || Math.abs(t.clientY - sy) > 10) clearTimeout(lp); }, {passive: true});
-view.addEventListener('touchcancel', () => clearTimeout(lp));
-view.addEventListener('contextmenu', e => e.preventDefault());
-view.addEventListener('touchend', e => {
-  clearTimeout(lp);
-  if (multi || lpDone) return;
-  if (rd.classList.contains('marking')) { const t = e.changedTouches[0]; if (Math.abs(t.clientX - sx) < 10 && Math.abs(t.clientY - sy) < 10) addMark(t.clientY); return; }
-  const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy, dt = Date.now() - st;
-  const atL = view.scrollLeft <= 1, atR = view.scrollLeft + view.clientWidth >= view.scrollWidth - 1;
-  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && dt < 600) {
-    if (dx < 0 && atR) go(page + 1); else if (dx > 0 && atL) go(page - 1);
-    return;
-  }
-  if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 400) {
-    const w = view.clientWidth, x = t.clientX;
-    if (zoom === 1 && x < w * .3) go(page - 1);
-    else if (zoom === 1 && x > w * .7) go(page + 1);
-    else rd.classList.toggle('ui-off');
-  }
+$('jf').onsubmit = e => { e.preventDefault(); $('jump').classList.add('hidden'); toPage(parseInt($('ji').value) || page); };
+flow.addEventListener('click', e => {
+  const b = e.target.closest('[data-orig]');
+  if (b) { e.stopPropagation(); setMode('page', +b.dataset.orig); }
 });
-view.addEventListener('click', e => { if (!('ontouchstart' in window)) { if (rd.classList.contains('marking')) return addMark(e.clientY); const w = view.clientWidth; if (e.clientX < w*.3) go(page-1); else if (e.clientX > w*.7) go(page+1); else rd.classList.toggle('ui-off'); } });
-document.addEventListener('keydown', e => { if (!doc) return; if (e.key === 'ArrowRight' || e.key === ' ') go(page + 1); if (e.key === 'ArrowLeft') go(page - 1); });
-let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 200); });
+
+/* ---------- Chạm & vuốt ----------
+   Chạm cạnh trái/phải: lùi/tiến (trang gốc: lật trang; văn bản: cuộn một màn hình)
+   Chạm giữa: ẩn/hiện thanh công cụ.  Nhấn giữ: đánh dấu. */
+function gestures(el, onTap, onHold, onSwipe){
+  let sx = 0, sy = 0, st = 0, multi = false, lp = null, held = false;
+  el.addEventListener('touchstart', e => {
+    multi = e.touches.length > 1; const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); held = false;
+    clearTimeout(lp);
+    if (!multi) lp = setTimeout(() => { held = true; onHold(sx, sy); }, 550);
+  }, {passive: true});
+  el.addEventListener('touchmove', e => { const t = e.touches[0]; if (Math.abs(t.clientX - sx) > 10 || Math.abs(t.clientY - sy) > 10) clearTimeout(lp); }, {passive: true});
+  el.addEventListener('touchcancel', () => clearTimeout(lp));
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  el.addEventListener('touchend', e => {
+    clearTimeout(lp);
+    if (multi || held) return;
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy, dt = Date.now() - st;
+    if (onSwipe && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && dt < 600) return onSwipe(dx);
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 400 && !e.target.closest('button')) onTap(t.clientX, t.clientY);
+  });
+  el.addEventListener('click', e => { if (!('ontouchstart' in window) && !e.target.closest('button')) onTap(e.clientX, e.clientY); });
+}
+gestures(view,
+  (x, y) => {
+    if (rd.classList.contains('marking')) return markPage(y);
+    const w = view.clientWidth;
+    if (zoom === 1 && x < w * .3) go(page - 1); else if (zoom === 1 && x > w * .7) go(page + 1); else rd.classList.toggle('ui-off');
+  },
+  (x, y) => markPage(y),
+  dx => { const atL = view.scrollLeft <= 1, atR = view.scrollLeft + view.clientWidth >= view.scrollWidth - 1; if (dx < 0 && atR) go(page + 1); else if (dx > 0 && atL) go(page - 1); });
+gestures(flow,
+  (x, y) => {
+    if (rd.classList.contains('marking')) return markFlow(x, y);
+    const w = flow.clientWidth;
+    if (x < w * .25) flowStep(-1); else if (x > w * .75) flowStep(1); else rd.classList.toggle('ui-off');
+  },
+  (x, y) => markFlow(x, y));
+
+document.addEventListener('keydown', e => {
+  if (!doc || e.target.tagName === 'INPUT') return;
+  const f = e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown', b = e.key === 'ArrowLeft' || e.key === 'PageUp';
+  if (!f && !b) return;
+  e.preventDefault();
+  if (isText()) flowStep(f ? 1 : -1); else go(page + (f ? 1 : -1));
+});
+let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => isText() ? restorePos() : render(), 200); });
 
 /* Khởi động */
+applyPrefs();
 showLib();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
