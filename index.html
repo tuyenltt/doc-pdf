@@ -42,8 +42,29 @@ label.btn.add{background:var(--acc);color:#fff;font-weight:600;padding:0 18px;di
 #reader{position:fixed;inset:0;background:#2a2d31;display:flex;flex-direction:column}
 #reader.night{background:#000}
 #view{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;display:flex;touch-action:pan-x pan-y}
-#view canvas{margin:auto;display:block;background:#fff;box-shadow:0 0 12px rgba(0,0,0,.4)}
+#view{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#pw{position:relative;margin:auto;flex:none}
+#view canvas{display:block;background:#fff;box-shadow:0 0 12px rgba(0,0,0,.4)}
 #reader.night canvas{filter:invert(1) hue-rotate(180deg)}
+.mk{position:absolute;left:0;right:0;background:rgba(255,196,0,.32);border-left:5px solid #d9482b;pointer-events:none}
+.mk::after{content:"";position:absolute;right:6px;top:50%;width:12px;height:16px;transform:translateY(-50%);background:#d9482b;clip-path:polygon(0 0,100% 0,100% 100%,50% 72%,0 100%)}
+.mk.flash{animation:fl 1.6s ease-out}
+@keyframes fl{0%,40%{background:rgba(255,120,0,.75)}100%{background:rgba(255,196,0,.32)}}
+#reader.marking #view{cursor:crosshair}
+#reader.marking #mkbtn{background:#d9482b}
+.tb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;vertical-align:middle}
+#marks{position:fixed;inset:0;background:#0007;z-index:15;display:flex;align-items:flex-end;justify-content:center}
+#marks .sh{background:var(--card);color:var(--ink);width:min(560px,100%);max-height:75%;display:flex;flex-direction:column;border-radius:16px 16px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+#marks header{display:flex;align-items:center;padding:8px 8px 8px 18px;border-bottom:1px solid rgba(127,127,127,.25)}
+#marks header b{flex:1;font-size:17px}
+#mlist{overflow:auto;-webkit-overflow-scrolling:touch}
+.mi{display:flex;align-items:center;gap:8px;padding:4px 8px 4px 18px;border-bottom:1px solid rgba(127,127,127,.15)}
+.mi .go{flex:1;text-align:left;padding:8px 0;display:block}
+.mi .go b{font-size:13px;color:var(--acc);display:block}
+.mi .go span{font-size:15px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.mi .x{color:var(--muted);font-size:20px}
+.mi .x.armed{color:#fff;background:#d9482b}
+#mempty{padding:28px 18px;color:var(--muted);text-align:center}
 .tb{position:absolute;left:0;right:0;background:color-mix(in srgb,var(--bar) 92%,transparent);color:var(--barink);display:flex;align-items:center;gap:4px;z-index:5;transition:transform .2s}
 #top{top:0;padding:env(safe-area-inset-top) calc(env(safe-area-inset-right) + 6px) 0 calc(env(safe-area-inset-left) + 6px)}
 #top .ti{flex:1;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
@@ -77,9 +98,11 @@ label.btn.add{background:var(--acc);color:#fff;font-weight:600;padding:0 18px;di
   <div id="top" class="tb">
     <button id="back" aria-label="Về thư viện">‹ Sách</button>
     <div class="ti" id="title"></div>
+    <button id="mkbtn" aria-label="Đánh dấu dòng"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/><path d="M12 7v6M9 10h6"/></svg></button>
+    <button id="mlbtn" aria-label="Danh sách dấu trang"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></svg></button>
     <button id="night" aria-label="Chế độ tối">◐</button>
   </div>
-  <div id="view"><canvas id="cv"></canvas></div>
+  <div id="view"><div id="pw"><canvas id="cv"></canvas><div id="ml"></div></div></div>
   <div id="busy" class="hidden">Đang tải…</div>
   <div id="bot" class="tb">
     <button id="prev" aria-label="Trang trước">◀</button>
@@ -93,6 +116,9 @@ label.btn.add{background:var(--acc);color:#fff;font-weight:600;padding:0 18px;di
 
 <div id="jump" class="hidden">
   <form id="jf"><b>Đi tới trang</b><input id="ji" type="number" inputmode="numeric" min="1"><div class="row"><button type="button" id="jc">Huỷ</button><button class="ok">Đi</button></div></form>
+</div>
+<div id="marks" class="hidden">
+  <div class="sh"><header><b>Dấu trang</b><button id="mclose" aria-label="Đóng">✕</button></header><div id="mlist"></div></div>
 </div>
 <div id="msg" class="hidden"></div>
 
@@ -230,14 +256,93 @@ async function render(){
   cv.style.width = Math.floor(v1.width * css) + 'px';
   cv.style.height = Math.floor(v1.height * css) + 'px';
   off.width = off.height = 0;
+  drawMarks();
+  if (pendingY != null) { const y = pendingY, id = pendingId; pendingY = pendingId = null; scrollToY(y, id); }
   if (cur.page !== n) { cur.page = n; putBook(cur); }
 }
-function go(n){
+let pendingY = null, pendingId = null;
+function go(n, y, id){
   if (!doc) return;
   n = Math.max(1, Math.min(doc.numPages, n));
-  if (n === page) return;
-  page = n; view.scrollTo(0, 0); render();
+  if (n === page) { if (y != null) scrollToY(y, id); return; }
+  page = n; view.scrollTo(0, 0);
+  if (y != null) { pendingY = y; pendingId = id; }
+  render();
 }
+
+/* ---------- Dấu trang theo dòng ---------- */
+const ml = $('ml');
+function drawMarks(){
+  const ms = (cur.marks || []).filter(m => m.page === page);
+  ml.innerHTML = ms.map(m => `<div class="mk" data-id="${esc(m.id)}" style="top:${m.y * 100}%;height:${Math.max(m.h, .012) * 100}%"></div>`).join('');
+}
+function scrollToY(y, id){
+  const h = cv.getBoundingClientRect().height;
+  view.scrollTo({top: Math.max(0, y * h - view.clientHeight / 3), behavior: 'smooth'});
+  if (id) { const el = ml.querySelector(`[data-id="${CSS.escape(id)}"]`); if (el) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } }
+}
+/* Tìm dòng chữ gần điểm chạm nhất (nếu PDF có lớp chữ) */
+async function lineAt(n, ry){
+  try {
+    const pg = await doc.getPage(n), vp = pg.getViewport({scale: 1}), tc = await pg.getTextContent();
+    const lines = [];
+    for (const it of tc.items) {
+      if (!it.str || !it.str.trim()) continue;
+      const [, fy] = vp.convertToViewportPoint(it.transform[4], it.transform[5]);
+      const hh = Math.abs(it.height || it.transform[3]) || 10;
+      const top = (fy - hh) / vp.height, bot = (fy + hh * .25) / vp.height;
+      let L = lines.find(l => Math.abs(l.base - fy / vp.height) < hh * .5 / vp.height);
+      if (!L) lines.push(L = {base: fy / vp.height, top, bot, parts: []});
+      L.top = Math.min(L.top, top); L.bot = Math.max(L.bot, bot);
+      L.parts.push([it.transform[4], it.str]);
+    }
+    let best = null, bd = 1e9;
+    for (const l of lines) {
+      const d = ry < l.top ? l.top - ry : ry > l.bot ? ry - l.bot : 0;
+      if (d < bd) { bd = d; best = l; }
+    }
+    if (best && bd < .03) {
+      const text = best.parts.sort((a, b) => a[0] - b[0]).map(p => p[1]).join(' ').replace(/\s+/g, ' ').trim();
+      return {y: best.top, h: best.bot - best.top, text};
+    }
+  } catch {}
+  return null;
+}
+async function addMark(clientY){
+  const r = cv.getBoundingClientRect();
+  const ry = (clientY - r.top) / r.height;
+  if (ry < 0 || ry > 1) return;
+  const n = page, L = await lineAt(n, ry);
+  const m = {id: Date.now().toString(36), page: n, at: Date.now(),
+    y: L ? L.y : Math.max(0, ry - .012), h: L ? L.h : .024,
+    text: L && L.text ? L.text.slice(0, 120) : ''};
+  (cur.marks ||= []).push(m);
+  await putBook(cur);
+  rd.classList.remove('marking');
+  if (navigator.vibrate) navigator.vibrate(15);
+  drawMarks(); scrollToY(m.y, m.id);
+  toast('Đã đánh dấu' + (m.text ? ': ' + m.text.slice(0, 40) : ' trang ' + n));
+}
+$('mkbtn').onclick = () => { rd.classList.toggle('marking'); if (rd.classList.contains('marking')) toast('Chạm vào dòng muốn đánh dấu', 3000); };
+function showMarks(){
+  const ms = (cur.marks || []).slice().sort((a, b) => a.page - b.page || a.y - b.y);
+  $('mlist').innerHTML = ms.length ? ms.map(m => `
+    <div class="mi"><button class="go" data-go="${esc(m.id)}"><b>Trang ${m.page}</b><span>${m.text ? esc(m.text) : 'Vị trí ' + Math.round(m.y * 100) + '% từ đầu trang'}</span></button>
+    <button class="x" data-x="${esc(m.id)}" aria-label="Xoá dấu">×</button></div>`).join('')
+    : '<div id="mempty">Chưa có dấu trang.<br>Bấm biểu tượng dấu trang ở trên rồi chạm vào dòng, hoặc nhấn giữ lên dòng muốn đánh dấu.</div>';
+  $('marks').classList.remove('hidden');
+}
+$('mlbtn').onclick = showMarks;
+$('mclose').onclick = () => $('marks').classList.add('hidden');
+$('marks').addEventListener('click', async e => {
+  if (e.target.id === 'marks') return $('marks').classList.add('hidden');
+  const g = e.target.closest('[data-go]'), x = e.target.closest('[data-x]');
+  if (g) { const m = cur.marks.find(k => k.id === g.dataset.go); $('marks').classList.add('hidden'); if (m) go(m.page, m.y, m.id); }
+  if (x) {
+    if (x.classList.contains('armed')) { cur.marks = cur.marks.filter(k => k.id !== x.dataset.x); await putBook(cur); drawMarks(); showMarks(); }
+    else { x.classList.add('armed'); x.textContent = 'Xoá'; setTimeout(() => { x.classList.remove('armed'); x.textContent = '×'; }, 3000); }
+  }
+});
 function setZoom(z){ zoom = Math.max(1, Math.min(4, z)); render(); toast(Math.round(zoom * 100) + '%', 800); }
 
 $('back').onclick = closeBook;
@@ -253,10 +358,19 @@ $('jc').onclick = () => $('jump').classList.add('hidden');
 $('jf').onsubmit = e => { e.preventDefault(); $('jump').classList.add('hidden'); go(parseInt($('ji').value) || page); };
 
 /* Chạm & vuốt: chạm trái/phải = lật trang, giữa = ẩn/hiện thanh công cụ */
-let sx = 0, sy = 0, st = 0, multi = false;
-view.addEventListener('touchstart', e => { multi = e.touches.length > 1; const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); }, {passive: true});
+let sx = 0, sy = 0, st = 0, multi = false, lp = null, lpDone = false;
+view.addEventListener('touchstart', e => {
+  multi = e.touches.length > 1; const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); lpDone = false;
+  clearTimeout(lp);
+  if (!multi) lp = setTimeout(() => { lpDone = true; addMark(sy); }, 550); // nhấn giữ = đánh dấu
+}, {passive: true});
+view.addEventListener('touchmove', e => { const t = e.touches[0]; if (Math.abs(t.clientX - sx) > 10 || Math.abs(t.clientY - sy) > 10) clearTimeout(lp); }, {passive: true});
+view.addEventListener('touchcancel', () => clearTimeout(lp));
+view.addEventListener('contextmenu', e => e.preventDefault());
 view.addEventListener('touchend', e => {
-  if (multi) return;
+  clearTimeout(lp);
+  if (multi || lpDone) return;
+  if (rd.classList.contains('marking')) { const t = e.changedTouches[0]; if (Math.abs(t.clientX - sx) < 10 && Math.abs(t.clientY - sy) < 10) addMark(t.clientY); return; }
   const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy, dt = Date.now() - st;
   const atL = view.scrollLeft <= 1, atR = view.scrollLeft + view.clientWidth >= view.scrollWidth - 1;
   if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && dt < 600) {
@@ -270,7 +384,7 @@ view.addEventListener('touchend', e => {
     else rd.classList.toggle('ui-off');
   }
 });
-view.addEventListener('click', e => { if (!('ontouchstart' in window)) { const w = view.clientWidth; if (e.clientX < w*.3) go(page-1); else if (e.clientX > w*.7) go(page+1); else rd.classList.toggle('ui-off'); } });
+view.addEventListener('click', e => { if (!('ontouchstart' in window)) { if (rd.classList.contains('marking')) return addMark(e.clientY); const w = view.clientWidth; if (e.clientX < w*.3) go(page-1); else if (e.clientX > w*.7) go(page+1); else rd.classList.toggle('ui-off'); } });
 document.addEventListener('keydown', e => { if (!doc) return; if (e.key === 'ArrowRight' || e.key === ' ') go(page + 1); if (e.key === 'ArrowLeft') go(page - 1); });
 let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 200); });
 
