@@ -1,12 +1,20 @@
 // Lưu toàn bộ ứng dụng vào máy để chạy offline
-const CACHE = 'docpdf-v4';
-const FILES = ["./", "index.html", "pdf.min.js", "pdf.worker.min.js", "manifest.json", "icon-180.png", "icon-512.png"];
+const CACHE = 'docpdf-v5';
+const DICT_CACHE = 'docpdf-dict-1';   // từ điển để riêng, cập nhật app không phải tải lại
+const FILES = ['./', 'index.html', 'pdf.min.js', 'pdf.worker.min.js', 'manifest.json', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    await (await caches.open(CACHE)).addAll(FILES);
+    const dc = await caches.open(DICT_CACHE);
+    if (!(await dc.match('dict.gz'))) { try { await dc.add('dict.gz'); } catch (err) {} }
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys()
+    .then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== DICT_CACHE).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
@@ -19,7 +27,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   e.respondWith(caches.match(e.request, {ignoreSearch: true}).then(r => r || fetch(e.request).then(res => {
-    if (res.ok) { const c = res.clone(); caches.open(CACHE).then(k => k.put(e.request, c)); }
+    if (res.ok) { const c = res.clone(); caches.open(e.request.url.endsWith('dict.gz') ? DICT_CACHE : CACHE).then(k => k.put(e.request, c)); }
     return res;
   })));
 });

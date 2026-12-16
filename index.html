@@ -81,9 +81,21 @@ label.btn.add{background:var(--acc);color:#fff;font-weight:600;padding:0 18px;di
 .tb button{font-size:20px}
 .tb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;vertical-align:middle}
 #aa{font-family:Georgia,serif;font-size:20px}
-#say{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 72px);z-index:8;display:flex;gap:4px;background:#1d2b3a;color:#fff;border-radius:24px;padding:3px;box-shadow:0 4px 16px rgba(0,0,0,.35)}
-#say button{padding:0 16px;font-size:15px;border-radius:22px}
-#say button+button{border-left:1px solid #ffffff33;border-radius:0 22px 22px 0}
+#dic{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 70px);z-index:8;width:min(520px,calc(100% - 16px));max-height:46vh;display:flex;flex-direction:column;background:#1d2b3a;color:#fff;border-radius:16px;box-shadow:0 6px 24px rgba(0,0,0,.4);overflow:hidden}
+#dic .dh{display:flex;align-items:center;gap:2px;padding:6px 6px 6px 16px}
+#dic .dw{flex:1;min-width:0}
+#dword{display:block;font-size:19px;line-height:1.25;overflow-wrap:anywhere}
+#dword.long{font-size:14px;font-weight:400;opacity:.9;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#dipa{display:block;font-size:15px;color:#ffc9b8;font-family:"Lucida Grande","Helvetica Neue",Arial,sans-serif}
+#dic .dh button{flex:none;border-radius:50%;width:44px;height:44px;display:flex;align-items:center;justify-content:center}
+#dic .dh button:active,#dic .dh button.on{background:#ffffff26}
+#dic .dh svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#dmean{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px 12px;font-size:15px;line-height:1.45;border-top:1px solid #ffffff1f}
+#dmean:empty{display:none}
+#dmean b{display:block;color:#ffb199;font-size:13px;font-weight:600;margin-top:8px}
+#dmean div{padding-left:12px;text-indent:-12px}
+#dmean div::before{content:"• ";color:#ffffff80}
+#dmean i{display:block;color:#ffffffa0;font-size:13px;margin-top:8px}
 #busy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;pointer-events:none;font-size:14px}
 
 /* Bảng chọn dạng tấm trượt */
@@ -143,7 +155,13 @@ label.btn.add{background:var(--acc);color:#fff;font-weight:600;padding:0 18px;di
     <button id="mlbtn" aria-label="Danh sách dấu trang"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></svg></button>
   </div>
   <div id="busy" class="hidden">Đang tải…</div>
-  <div id="say" class="hidden"><button id="sayb">🔊 Đọc giọng Mỹ</button><button id="sayc">Chép</button></div>
+  <div id="dic" class="hidden">
+    <div class="dh"><div class="dw"><b id="dword"></b><span id="dipa"></span></div>
+      <button id="dspk" aria-label="Nghe giọng Mỹ"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+      <button id="dcpy" aria-label="Chép"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
+    </div>
+    <div id="dmean"></div>
+  </div>
   <div id="bot" class="tb">
     <button id="prev" aria-label="Trang trước">◀</button>
     <input id="slider" type="range" min="1" value="1" aria-label="Chọn trang">
@@ -284,9 +302,10 @@ async function openBook(id){
   cur.opened = Date.now(); putBook(cur);
   $('busy').classList.add('hidden');
   setMode(cur.mode || 'text', null, true);
+  warmDict();
 }
 function closeBook(){
-  if ('speechSynthesis' in window) speechSynthesis.cancel(); say.classList.add('hidden');
+  if ('speechSynthesis' in window) speechSynthesis.cancel(); dic.classList.add('hidden');
   if (task) task.cancel();
   flowTok++;
   if (doc) doc.destroy(); doc = null;
@@ -709,40 +728,105 @@ gestures(flow, (x, y) => {
   if (x < w * .25) flowStep(-1); else if (x > w * .75) flowStep(1); else rd.classList.toggle('ui-off');
 });
 
-/* ---------- Đọc giọng Mỹ (dùng giọng có sẵn của iPhone, không tải thêm) ---------- */
-const say = $('say'), sayb = $('sayb');
-let selText = '', voice = null, hideT = 0;
+/* ---------- Tra từ Anh–Việt + phát âm (từ điển offline lưu trong máy) ---------- */
+const dic = $('dic'), dword = $('dword'), dipa = $('dipa'), dmean = $('dmean'), dspk = $('dspk');
+let selText = '', voice = null, hideT = 0, lookT = 0, DICT = null, dictP = null;
+function loadDict(){
+  return dictP ||= (async () => {
+    const r = await fetch('dict.gz'); if (!r.ok) throw new Error('dict');
+    const buf = await r.arrayBuffer(), u8 = new Uint8Array(buf);
+    let txt;
+    if (u8[0] === 0x1f && u8[1] === 0x8b) {
+      const ds = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
+      txt = await new Response(ds).text();
+    } else txt = new TextDecoder().decode(u8);
+    DICT = txt.split('\n');
+    return DICT;
+  })().catch(e => { dictP = null; throw e; });
+}
+function dfind(k){
+  let lo = 0, hi = DICT.length - 1;
+  while (lo <= hi) {
+    const m = (lo + hi) >> 1, l = DICT[m], key = l.slice(0, l.indexOf('\t'));
+    if (key === k) return l.split('\t');
+    if (key < k) lo = m + 1; else hi = m - 1;
+  }
+  return null;
+}
+const IRR = {went:'go',gone:'go',was:'be',were:'be',been:'be',is:'be',am:'be',are:'be',has:'have',had:'have',did:'do',does:'do',done:'do',made:'make',said:'say',saw:'see',seen:'see',took:'take',taken:'take',got:'get',gotten:'get',came:'come',knew:'know',known:'know',thought:'think',told:'tell',found:'find',gave:'give',given:'give',felt:'feel',left:'leave',kept:'keep',began:'begin',begun:'begin',brought:'bring',bought:'buy',caught:'catch',taught:'teach',ran:'run',wrote:'write',written:'write',spoke:'speak',spoken:'speak',stood:'stand',understood:'understand',men:'man',women:'woman',children:'child',feet:'foot',teeth:'tooth',mice:'mouse',people:'person',better:'good',best:'good',worse:'bad',worst:'bad',ate:'eat',eaten:'eat',drove:'drive',driven:'drive',flew:'fly',flown:'fly',grew:'grow',grown:'grow',held:'hold',lost:'lose',met:'meet',paid:'pay',sent:'send',sold:'sell',sat:'sit',slept:'sleep',spent:'spend',won:'win',built:'build',meant:'mean',heard:'hear',led:'lead',fell:'fall',fallen:'fall',chose:'choose',chosen:'choose',broke:'break',broken:'break',forgot:'forget',forgotten:'forget',hid:'hide',hidden:'hide',shown:'show',drew:'draw',drawn:'draw',threw:'throw',thrown:'throw',wore:'wear',worn:'wear',lay:'lie',lain:'lie',rose:'rise',risen:'rise'};
+function lemmas(w){
+  const c = [];
+  if (IRR[w]) c.push(IRR[w]);
+  const e = (suf, rep = '') => { if (w.length > suf.length + 1 && w.endsWith(suf)) c.push(w.slice(0, -suf.length) + rep); };
+  e('ies', 'y'); e('ied', 'y'); e('es'); e('s'); e('ed'); e('ed', 'e'); e('ing'); e('ing', 'e'); e('er'); e('er', 'e'); e('est'); e('est', 'e'); e('ly'); e('ily', 'y'); e("'s");
+  for (const suf of ['ed', 'ing', 'er', 'est']) if (w.endsWith(suf)) { const b = w.slice(0, -suf.length); if (b.length > 2 && b.at(-1) === b.at(-2)) c.push(b.slice(0, -1)); }
+  return c;
+}
+function lookup(raw){
+  const w = raw.toLowerCase().replace(/[’‘]/g, "'").replace(/^[^a-z']+|[^a-z']+$/g, '').replace(/\s+/g, ' ');
+  if (!w) return null;
+  const exact = dfind(w);
+  let ipa = exact && exact[1] ? exact[1] : '', mean = exact && exact[2] ? exact[2] : '', head = null, hmean = '';
+  const few = true; // luôn kèm nghĩa của từ gốc nếu có
+  if (few) for (const l of lemmas(w)) { const r = dfind(l); if (r && r[2] && l !== w) { head = l; hmean = r[2]; if (!ipa) ipa = r[1]; break; } }
+  if (!mean && !hmean && !ipa) return null;
+  return {w, ipa, mean, head, hmean};
+}
+function showDic(){
+  clearTimeout(hideT);
+  const t = selText, words = t.split(/\s+/).filter(Boolean);
+  dic.classList.remove('hidden');
+  const short = words.length <= 3 && t.length <= 40 && /[a-z]/i.test(t);
+  dword.classList.toggle('long', !short);
+  dword.textContent = short ? t : t.slice(0, 160);
+  dipa.textContent = ''; dmean.innerHTML = '';
+  if (!short) return;
+  if (!DICT) { dmean.innerHTML = '<i>Đang mở từ điển…</i>'; loadDict().then(() => { if (selText === t) showDic(); }).catch(() => { dmean.innerHTML = '<i>Chưa mở được từ điển. Hãy mở app khi có mạng một lần để tải.</i>'; }); return; }
+  const r = lookup(t);
+  if (!r) { dmean.innerHTML = '<i>Không có trong từ điển.</i>'; return; }
+  const ip = r.ipa.startsWith('~') ? r.ipa.slice(1) : r.ipa;
+  dipa.textContent = ip ? '/' + ip + '/' : '';
+  const fmt = m => m.split('|').filter(Boolean).map(x => x[0] === '*' ? `<b>${esc(x.slice(1))}</b>` : `<div>${esc(x)}</div>`).join('');
+  let h = r.mean ? fmt(r.mean) : '';
+  if (r.hmean) h += `<i>Từ gốc: ${esc(r.head)}</i>` + fmt(r.hmean);
+  if (!h) h = '<i>Chưa có nghĩa trong từ điển.</i>';
+  dmean.innerHTML = h; dmean.scrollTop = 0;
+}
 function pickVoice(){
   const vs = speechSynthesis.getVoices().filter(v => /^en[-_]US/i.test(v.lang));
   voice = vs.find(v => /samantha/i.test(v.name)) || vs.find(v => v.localService) || vs[0] || null;
 }
-if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-else say.querySelector('#sayb').remove();
-const speaking = () => 'speechSynthesis' in window && speechSynthesis.speaking;
+const canSpeak = 'speechSynthesis' in window;
+if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; } else dspk.remove();
+const speaking = () => canSpeak && speechSynthesis.speaking;
 document.addEventListener('selectionchange', () => {
   const g = getSelection(), t = g && !g.isCollapsed && flow.contains(g.anchorNode) ? g.toString().trim() : '';
-  clearTimeout(hideT);
-  if (t) { selText = t; say.classList.remove('hidden'); }
-  else hideT = setTimeout(() => { if (!speaking()) say.classList.add('hidden'); }, 400);
+  clearTimeout(hideT); clearTimeout(lookT);
+  if (t) { if (t !== selText || dic.classList.contains('hidden')) { selText = t; lookT = setTimeout(showDic, 180); } }
+  else hideT = setTimeout(() => { if (!speaking()) dic.classList.add('hidden'); }, 400);
 });
 function sayIt(){
   if (speaking()) { speechSynthesis.cancel(); return; }
   if (!selText) return;
   const u = new SpeechSynthesisUtterance(selText);
   u.lang = 'en-US'; if (voice) u.voice = voice; u.rate = .9;
-  u.onstart = () => { sayb.textContent = '■ Dừng'; };
-  u.onend = u.onerror = () => { sayb.textContent = '🔊 Đọc giọng Mỹ'; if (!hasSel()) say.classList.add('hidden'); };
+  u.onstart = () => dspk.classList.add('on');
+  u.onend = u.onerror = () => { dspk.classList.remove('on'); if (!hasSel()) dic.classList.add('hidden'); };
   speechSynthesis.speak(u);
 }
 async function copyIt(){
-  try { await navigator.clipboard.writeText(selText); toast('Đã chép'); } catch { toast('Không chép được'); }
+  try { await navigator.clipboard.writeText(selText); toast('Đã chép', 1200); } catch { toast('Không chép được'); }
 }
-// giữ nguyên vùng bôi đen khi bấm nút
-say.addEventListener('touchstart', e => e.preventDefault(), {passive: false});
-say.addEventListener('touchend', e => { e.preventDefault(); const b = e.target.closest('button'); if (!b) return; b.id === 'sayb' ? sayIt() : copyIt(); });
-say.addEventListener('mousedown', e => e.preventDefault());
-sayb.addEventListener('click', e => { if (!('ontouchstart' in window)) sayIt(); });
-$('sayc').addEventListener('click', e => { if (!('ontouchstart' in window)) copyIt(); });
+// bấm nút mà không làm mất vùng bôi đen
+for (const [b, fn] of [[dspk, sayIt], [$('dcpy'), copyIt]]) {
+  if (!b) continue;
+  b.addEventListener('touchstart', e => e.preventDefault(), {passive: false});
+  b.addEventListener('touchend', e => { e.preventDefault(); fn(); });
+  b.addEventListener('mousedown', e => e.preventDefault());
+  b.addEventListener('click', () => { if (!('ontouchstart' in window)) fn(); });
+}
+// tải sẵn từ điển ở chế độ nền sau khi mở sách
+const warmDict = () => setTimeout(() => loadDict().catch(() => {}), 1500);
 
 document.addEventListener('keydown', e => {
   if (!doc || e.target.tagName === 'INPUT') return;
