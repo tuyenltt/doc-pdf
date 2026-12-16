@@ -60,10 +60,11 @@ label.btn.add{background:var(--acc);color:#fff;font-weight:600;padding:0 18px;di
 .pin2.flash{animation:fl2 1.4s ease-out}
 @keyframes fl2{0%,60%{transform:scale(1.8)}}
 /* Lật trang: chữ được chia thành các cột, mỗi cột rộng đúng một màn hình */
-.paged #flow{overflow:hidden;touch-action:none;padding:calc(env(safe-area-inset-top) + 22px) 0 calc(env(safe-area-inset-bottom) + 30px)}
-.paged #fin{max-width:none;margin:0;height:100%;column-fill:auto;column-count:auto}
-.paged #fin section{break-before:column;-webkit-column-break-before:always}
-.paged #fin section:first-child{break-before:auto;-webkit-column-break-before:auto}
+.paged #flow{overflow:hidden;touch-action:none}
+.paged #flow,.lfw{padding:calc(env(safe-area-inset-top) + 22px) 0 calc(env(safe-area-inset-bottom) + 30px)}
+.paged .fin{max-width:none;margin:0;height:100%;column-fill:auto;column-count:auto}
+.paged .fin section{break-before:column;-webkit-column-break-before:always}
+.paged .fin section:first-child{break-before:auto;-webkit-column-break-before:auto}
 .paged .pn{margin-top:0}
 .paged .scan{break-inside:avoid}
 .paged .scan img{width:auto;max-width:100%;max-height:calc(100vh - 140px);margin:0 auto}
@@ -72,10 +73,10 @@ label.btn.add{background:var(--acc);color:#fff;font-weight:600;padding:0 18px;di
 
 /* Chế độ Văn bản (dàn chữ lại như máy đọc sách) */
 #flow{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--rbg);color:var(--rink);padding:calc(env(safe-area-inset-top) + 60px) 0 calc(env(safe-area-inset-bottom) + 80px)}
-#fin{max-width:38em;margin:0 auto;padding:0 calc(var(--mg,20px) + env(safe-area-inset-right)) 0 calc(var(--mg,20px) + env(safe-area-inset-left));font-family:var(--ff);font-size:var(--fs,19px);line-height:var(--lh,1.7)}
-#fin p,#fin h3{position:relative;margin:0 0 .75em;padding-right:4px}
-#fin p{text-align:justify;-webkit-hyphens:auto;hyphens:auto;overflow-wrap:anywhere;line-break:strict}
-#fin h3{font-size:1.18em;line-height:1.35;margin:1.1em 0 .55em}
+.fin{max-width:38em;margin:0 auto;padding:0 calc(var(--mg,20px) + env(safe-area-inset-right)) 0 calc(var(--mg,20px) + env(safe-area-inset-left));font-family:var(--ff);font-size:var(--fs,19px);line-height:var(--lh,1.7)}
+.fin p,.fin h3{position:relative;margin:0 0 .75em;padding-right:4px}
+.fin p{text-align:justify;-webkit-hyphens:auto;hyphens:auto;overflow-wrap:anywhere;line-break:strict}
+.fin h3{font-size:1.18em;line-height:1.35;margin:1.1em 0 .55em}
 .pn{display:flex;justify-content:space-between;align-items:center;gap:8px;font:13px/1.3 -apple-system,sans-serif;color:var(--rmut);border-top:1px solid color-mix(in srgb,var(--rmut) 35%,transparent);margin:1.4em 0 .9em;padding-top:4px}
 .pn button{font-size:13px;color:var(--acc);min-height:36px;padding:0 4px}
 .scan img{width:100%;display:block;border-radius:3px;background:#fff}
@@ -145,6 +146,13 @@ label.btn.add{background:var(--acc);color:#fff;font-weight:600;padding:0 18px;di
 #jump .row2{display:flex;gap:8px;justify-content:flex-end}
 #jump .row2 button{padding:0 16px}
 #jump .ok{background:var(--acc);color:#fff}
+/* Hiệu ứng lật trang giấy: một "tờ" bản sao của trang, xoay quanh gáy sách bên trái */
+#reader.paged{perspective:2200px}
+#leaf{position:absolute;inset:0;z-index:3;transform-origin:0 50%;transform-style:preserve-3d;-webkit-backface-visibility:hidden;backface-visibility:hidden;background:var(--rbg);color:var(--rink);overflow:hidden;pointer-events:none;will-change:transform;box-shadow:0 0 30px rgba(0,0,0,.35)}
+#leaf .lfw{position:absolute;inset:0;overflow:hidden}
+#leaf .gl{position:absolute;inset:0;background:linear-gradient(to left,rgba(0,0,0,.28),rgba(0,0,0,.06) 30%,rgba(255,255,255,.08) 60%,rgba(0,0,0,.12));opacity:0;pointer-events:none}
+#lshade{position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(to right,rgba(0,0,0,.35),rgba(0,0,0,.08) 55%,transparent);opacity:0}
+.flipping #leaf,.flipping #lshade,.flipping #leaf .gl{transition:transform .45s cubic-bezier(.3,.1,.25,1),opacity .45s}
 </style>
 </head>
 <body>
@@ -160,7 +168,7 @@ label.btn.add{background:var(--acc);color:#fff;font-weight:600;padding:0 18px;di
 
 <section id="reader" class="hidden">
   <div id="view"><div id="pw"><canvas id="cv"></canvas><div id="ml"></div></div></div>
-  <div id="flow" class="hidden"><div id="fin"></div></div>
+  <div id="flow" class="hidden"><div id="fin" class="fin"></div></div>
   <div id="pgx"></div>
   <div id="top" class="tb">
     <button id="back" aria-label="Về thư viện">‹ Sách</button>
@@ -598,28 +606,90 @@ function restorePos(){
 }
 flow.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; track(); more(); }); }, {passive: true});
 function flowStep(dir){
-  if (paged()) return goPageIdx(pageNow() + dir, true);
+  if (paged()) return flip(dir);
   flow.scrollBy({top: dir * (flow.clientHeight - prefs.fs * prefs.lh * 2.5), behavior: 'smooth'});
 }
-/* Vuốt ngang để lật trang, trang đi theo ngón tay */
+/* ---- Lật trang giấy ----
+   Tạo một "tờ" là bản sao của trang đang xem (hoặc trang trước), đặt lên trên rồi xoay 3D quanh mép trái. */
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let leaf = null, shade = null, flipBusy = false;
+function makeLeaf(idx){
+  dropLeaf();
+  leaf = document.createElement('div'); leaf.id = 'leaf';
+  const w = document.createElement('div'); w.className = 'lfw';
+  const c = fin.cloneNode(true); c.removeAttribute('id');
+  c.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+  c.style.transform = `translateX(${-idx * PW}px)`;
+  w.append(c); leaf.append(w);
+  const g = document.createElement('div'); g.className = 'gl'; leaf.append(g);
+  shade = document.createElement('div'); shade.id = 'lshade';
+  flow.after(shade, leaf);
+  return leaf;
+}
+function dropLeaf(){ if (leaf) leaf.remove(); if (shade) shade.remove(); leaf = shade = null; rd.classList.remove('flipping'); }
+// góc: 0 = tờ nằm phẳng che màn hình, -180 = tờ đã lật hẳn sang trái
+function setAngle(a){
+  if (!leaf) return;
+  const t = Math.abs(a) / 180;
+  leaf.style.transform = `rotateY(${a}deg)`;
+  leaf.lastChild.style.opacity = Math.min(1, t * 2.2);
+  shade.style.opacity = 1 - t;
+}
+function animTo(a, done){
+  rd.classList.add('flipping');
+  requestAnimationFrame(() => {
+    setAngle(a);
+    let fired = false;
+    const fin_ = () => { if (fired) return; fired = true; done && done(); dropLeaf(); flipBusy = false; };
+    leaf && leaf.addEventListener('transitionend', e => { if (e.propertyName === 'transform') fin_(); }, {once: false});
+    setTimeout(fin_, 600);
+  });
+}
+const canNext = () => pageNow() < pageCount() - 1;
+const canPrev = () => pageNow() > 0;
+function flip(dir){
+  if (flipBusy) return;
+  const cur0 = pageNow();
+  if (dir > 0 ? !canNext() : !canPrev()) return;
+  if (reduceMotion) return goPageIdx(cur0 + dir);
+  flipBusy = true;
+  if (dir > 0) {               // trang sau: tờ hiện tại lật sang trái, lộ trang sau bên dưới
+    makeLeaf(cur0); setAngle(0); goPageIdx(cur0 + 1);
+    animTo(-180);
+  } else {                     // trang trước: tờ trước lật từ trái về, phủ lên trang hiện tại
+    makeLeaf(cur0 - 1); setAngle(-180);
+    animTo(0, () => goPageIdx(cur0 - 1));
+  }
+}
 {
-  let sx = 0, sy = 0, sl = 0, st = 0, drag = false, lock = null, active = false;
+  let sx = 0, sy = 0, st = 0, lock = null, active = false, dir = 0, base = 0;
   flow.addEventListener('touchstart', e => {
-    active = paged() && e.touches.length === 1 && !hasSel();
+    active = paged() && !flipBusy && e.touches.length === 1 && !hasSel() && !rd.classList.contains('marking');
     if (!active) return;
-    const t = e.touches[0]; sx = t.clientX; sy = t.clientY; sl = flow.scrollLeft; st = Date.now(); drag = false; lock = null;
+    const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); lock = null; dir = 0; base = pageNow();
   }, {passive: true});
   flow.addEventListener('touchmove', e => {
     if (!active) return;
     const t = e.touches[0], dx = t.clientX - sx, dy = t.clientY - sy;
     if (!lock && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
-    if (lock === 'x') { drag = true; e.preventDefault(); flow.scrollLeft = sl - dx; }
+    if (lock !== 'x') return;
+    e.preventDefault();
+    if (!dir) {
+      dir = dx < 0 ? 1 : -1;
+      if (dir > 0 ? !canNext() : !canPrev()) { dir = 0; active = false; return; }
+      if (dir > 0) { makeLeaf(base); goPageIdx(base + 1); } else makeLeaf(base - 1);
+    }
+    const p = Math.max(0, Math.min(1, Math.abs(dx) / (PW * .9)));
+    setAngle(dir > 0 ? -180 * p : -180 * (1 - p));
   }, {passive: false});
   flow.addEventListener('touchend', e => {
-    if (!active || !drag) return;
+    if (!active || !dir) return;
     const dx = e.changedTouches[0].clientX - sx, fast = Date.now() - st < 300;
-    const base = Math.round(sl / PW);
-    goPageIdx(Math.abs(dx) > PW * .18 || (fast && Math.abs(dx) > 30) ? base + (dx < 0 ? 1 : -1) : base, true);
+    const ok = Math.abs(dx) > PW * .25 || (fast && Math.abs(dx) > 30);
+    flipBusy = true;
+    if (dir > 0) ok ? animTo(-180) : animTo(0, () => goPageIdx(base));
+    else ok ? animTo(0, () => goPageIdx(base - 1)) : animTo(-180);
+    dir = 0;
   });
 }
 
