@@ -47,13 +47,14 @@ label.btn.add{background:var(--acc);color:#fff;font-weight:600;padding:0 18px;di
 
 /* Chế độ Trang gốc */
 #view{position:absolute;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;display:flex;touch-action:pan-x pan-y}
-#view,#flow{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#view{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#flow ::selection{background:rgba(0,122,255,.3)}
 #pw{position:relative;margin:auto;flex:none}
 #view canvas{display:block;background:#fff;box-shadow:0 0 12px rgba(0,0,0,.4)}
-.mk{position:absolute;left:0;right:0;background:rgba(255,196,0,.32);border-left:5px solid #d9482b;pointer-events:none}
-.mk::after,.mk2::after{content:"";position:absolute;right:6px;top:50%;width:12px;height:16px;transform:translateY(-50%);background:#d9482b;clip-path:polygon(0 0,100% 0,100% 100%,50% 72%,0 100%)}
-.mk.flash,.flash{animation:fl 1.6s ease-out}
-@keyframes fl{0%,40%{background:rgba(255,120,0,.6)}}
+.pin{position:absolute;width:14px;height:20px;margin:-15px 0 0 -7px;background:#d9482b;clip-path:polygon(0 0,100% 0,100% 100%,50% 74%,0 100%);pointer-events:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4));z-index:2}
+.pin.flash{animation:fl 1.4s ease-out}
+@keyframes fl{0%,60%{transform:scale(1.8);background:#ff7a00}}
+.si{position:relative}
 
 /* Chế độ Văn bản (dàn chữ lại như máy đọc sách) */
 #flow{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--rbg);color:var(--rink);padding:calc(env(safe-area-inset-top) + 60px) 0 calc(env(safe-area-inset-bottom) + 80px)}
@@ -61,7 +62,6 @@ label.btn.add{background:var(--acc);color:#fff;font-weight:600;padding:0 18px;di
 #fin p,#fin h3{position:relative;margin:0 0 .75em;padding-right:4px}
 #fin p{text-align:justify;-webkit-hyphens:auto;hyphens:auto;overflow-wrap:anywhere;line-break:strict}
 #fin h3{font-size:1.18em;line-height:1.35;margin:1.1em 0 .55em}
-#fin .mk2{background:var(--hl);box-shadow:-8px 0 0 var(--hl),inset 0 0 0 0;border-left:4px solid #d9482b;margin-left:-12px;padding-left:8px;padding-right:26px}
 .pn{display:flex;justify-content:space-between;align-items:center;gap:8px;font:13px/1.3 -apple-system,sans-serif;color:var(--rmut);border-top:1px solid color-mix(in srgb,var(--rmut) 35%,transparent);margin:1.4em 0 .9em;padding-top:4px}
 .pn button{font-size:13px;color:var(--acc);min-height:36px;padding:0 4px}
 .scan img{width:100%;display:block;border-radius:3px;background:#fff}
@@ -81,6 +81,9 @@ label.btn.add{background:var(--acc);color:#fff;font-weight:600;padding:0 18px;di
 .tb button{font-size:20px}
 .tb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;vertical-align:middle}
 #aa{font-family:Georgia,serif;font-size:20px}
+#say{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 72px);z-index:8;display:flex;gap:4px;background:#1d2b3a;color:#fff;border-radius:24px;padding:3px;box-shadow:0 4px 16px rgba(0,0,0,.35)}
+#say button{padding:0 16px;font-size:15px;border-radius:22px}
+#say button+button{border-left:1px solid #ffffff33;border-radius:0 22px 22px 0}
 #busy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;pointer-events:none;font-size:14px}
 
 /* Bảng chọn dạng tấm trượt */
@@ -140,6 +143,7 @@ label.btn.add{background:var(--acc);color:#fff;font-weight:600;padding:0 18px;di
     <button id="mlbtn" aria-label="Danh sách dấu trang"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></svg></button>
   </div>
   <div id="busy" class="hidden">Đang tải…</div>
+  <div id="say" class="hidden"><button id="sayb">🔊 Đọc giọng Mỹ</button><button id="sayc">Chép</button></div>
   <div id="bot" class="tb">
     <button id="prev" aria-label="Trang trước">◀</button>
     <input id="slider" type="range" min="1" value="1" aria-label="Chọn trang">
@@ -282,6 +286,7 @@ async function openBook(id){
   setMode(cur.mode || 'text', null, true);
 }
 function closeBook(){
+  if ('speechSynthesis' in window) speechSynthesis.cancel(); say.classList.add('hidden');
   if (task) task.cancel();
   flowTok++;
   if (doc) doc.destroy(); doc = null;
@@ -344,7 +349,7 @@ function go(n, y, id){
 function setZoom(z){ zoom = Math.max(1, Math.min(4, z)); render(); toast(Math.round(zoom * 100) + '%', 800); }
 function drawMarks(){
   ml.innerHTML = (cur.marks || []).filter(m => m.page === page)
-    .map(m => `<div class="mk" data-id="${esc(m.id)}" style="top:${m.y * 100}%;height:${Math.max(m.h, .012) * 100}%"></div>`).join('');
+    .map(m => `<i class="pin" data-id="${esc(m.id)}" style="left:${(m.x ?? .03) * 100}%;top:${m.y * 100}%"></i>`).join('');
 }
 function scrollToY(y, id){
   const h = cv.getBoundingClientRect().height;
@@ -437,11 +442,10 @@ async function section(n){
   const d = await extract(n);
   const s = document.createElement('section'); s.dataset.p = n;
   let h = `<div class="pn"><span>Trang ${n}</span><button data-orig="${n}">Xem trang gốc</button></div>`;
-  if (d.scan) h += `<div class="scan" data-y0="0" data-y1="1"><img alt="Trang ${n}" style="aspect-ratio:${d.ratio}"><small>Trang này là ảnh (không có lớp chữ) nên hiển thị nguyên trang.</small></div>`;
+  if (d.scan) h += `<div class="scan" data-y0="0" data-y1="1"><div class="si"><img alt="Trang ${n}" style="aspect-ratio:${d.ratio}"></div><small>Trang này là ảnh (không có lớp chữ) nên hiển thị nguyên trang.</small></div>`;
   else h += d.paras.map(p => `<${p.h ? 'h3' : 'p'} data-y0="${p.y0.toFixed(4)}" data-y1="${p.y1.toFixed(4)}">${esc(p.t)}</${p.h ? 'h3' : 'p'}>`).join('');
   s.innerHTML = h;
   if (d.scan) pageImg(n, s.querySelector('img'));
-  applyMarks(s);
   return s;
 }
 async function pageImg(n, img){
@@ -459,14 +463,14 @@ async function openFlow(n, pos = 0, mark = null){
   const tok = ++flowTok;
   busy = true;
   const s = await section(n); if (tok !== flowTok) return;
-  fin.innerHTML = ''; fin.append(s); lo = hi = n;
+  fin.innerHTML = ''; fin.append(s); applyMarks(s); lo = hi = n;
   while (fin.scrollHeight < flow.clientHeight * 2.5 && hi < doc.numPages) {
     const t = await section(hi + 1); if (tok !== flowTok) return;
-    hi++; fin.append(t);
+    hi++; fin.append(t); applyMarks(t);
   }
   page = n; updatePg(n);
-  const el = mark && s.querySelector(`[data-mid~="${CSS.escape(mark.id)}"]`);
-  if (el) { flow.scrollTop = el.offsetTop - flow.clientHeight / 4; flashEl(el); }
+  const el = mark && s.querySelector(`.pin[data-id="${CSS.escape(mark.id)}"]`);
+  if (el) { flow.scrollTop = flowY(el) - flow.clientHeight / 4; flashEl(el); }
   else flow.scrollTop = pos ? s.offsetTop + pos * s.offsetHeight - flow.clientHeight / 4 : s.offsetTop - padTop();
   busy = false;
   if (cur.page !== n) { cur.page = n; cur.pos = pos; putBook(cur); }
@@ -477,11 +481,11 @@ async function more(){
   const tok = flowTok;
   if (flow.scrollTop + flow.clientHeight * 2.5 > flow.scrollHeight && hi < doc.numPages) {
     busy = true; const s = await section(hi + 1);
-    if (tok === flowTok) { hi++; fin.append(s); }
+    if (tok === flowTok) { hi++; fin.append(s); applyMarks(s); }
     busy = false; if (tok === flowTok) more();
   } else if (flow.scrollTop < flow.clientHeight * 1.5 && lo > 1) {
     busy = true; const s = await section(lo - 1);
-    if (tok === flowTok) { const h0 = flow.scrollHeight, t0 = flow.scrollTop; lo--; fin.prepend(s); flow.scrollTop = t0 + flow.scrollHeight - h0; }
+    if (tok === flowTok) { const h0 = flow.scrollHeight, t0 = flow.scrollTop; lo--; fin.prepend(s); applyMarks(s); flow.scrollTop = t0 + flow.scrollHeight - h0; }
     busy = false; if (tok === flowTok) more();
   }
 }
@@ -506,69 +510,102 @@ flow.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(()
 function flowStep(dir){ flow.scrollBy({top: dir * (flow.clientHeight - prefs.fs * prefs.lh * 2.5), behavior: 'smooth'}); }
 
 /* ---------- Dấu trang ---------- */
+const flowY = el => el.getBoundingClientRect().top - flow.getBoundingClientRect().top + flow.scrollTop;
+/* Lấy vài từ quanh vị trí ký tự off */
+function snippet(t, off){
+  const L = t.slice(0, off).split(/\s+/).filter(Boolean).slice(-3), R = t.slice(off).split(/\s+/).filter(Boolean).slice(0, 4);
+  if (t.slice(off, off + 1).trim() && L.length && !/\s$/.test(t.slice(0, off))) { R[0] = L.pop() + (R[0] || ''); }
+  return ((L.length ? '…' : '') + [...L, ...R].join(' ') + '…').slice(0, 80);
+}
+/* Vẽ ghim trong chế độ Văn bản (gọi sau khi section đã nằm trong trang) */
 function applyMarks(s){
+  s.querySelectorAll('.pin').forEach(e => e.remove());
   const n = +s.dataset.p, els = [...s.querySelectorAll('[data-y0]')];
-  s.querySelectorAll('.mk2').forEach(e => { e.classList.remove('mk2'); delete e.dataset.mid; });
   for (const m of (cur.marks || []).filter(m => m.page === n)) {
-    let best = null, bd = 1e9;
-    for (const e of els) {
-      const y0 = +e.dataset.y0, y1 = +e.dataset.y1, d = m.y < y0 - .004 ? y0 - m.y : m.y > y1 ? m.y - y1 : 0;
-      if (d < bd) { bd = d; best = e; }
+    let el = m.pi != null && els[m.pi] && !els[m.pi].classList.contains('scan') === (m.off != null) ? els[m.pi] : null;
+    if (!el) { let bd = 1e9; for (const e of els) { const y0 = +e.dataset.y0, y1 = +e.dataset.y1, d = m.y < y0 - .004 ? y0 - m.y : m.y > y1 ? m.y - y1 : 0; if (d < bd) { bd = d; el = e; } } }
+    if (!el) continue;
+    const pin = document.createElement('i'); pin.className = 'pin'; pin.dataset.id = m.id;
+    if (el.classList.contains('scan')) {
+      pin.style.left = (m.x ?? .03) * 100 + '%'; pin.style.top = m.y * 100 + '%';
+      el.querySelector('.si').append(pin); continue;
     }
-    if (best && !best.classList.contains('scan')) { best.classList.add('mk2'); best.dataset.mid = ((best.dataset.mid || '') + ' ' + m.id).trim(); }
+    const tn = el.firstChild; if (!tn || tn.nodeType !== 3) continue;
+    const len = tn.length, y0 = +el.dataset.y0, y1 = +el.dataset.y1;
+    let off = (el === els[m.pi] && m.off != null) ? m.off : Math.round(len * Math.max(0, Math.min(1, (m.y - y0) / Math.max(.001, y1 - y0))));
+    off = Math.max(0, Math.min(len - 1, off));
+    const r = document.createRange(); r.setStart(tn, off); r.setEnd(tn, Math.min(len, off + 1));
+    const rc = r.getBoundingClientRect(), pr = el.getBoundingClientRect();
+    pin.style.left = (rc.left - pr.left) + 'px'; pin.style.top = (rc.top - pr.top) + 'px';
+    el.append(pin);
   }
 }
-/* Tìm dòng chữ gần điểm chạm (chế độ Trang gốc) */
-async function lineAt(n, ry){
+/* Lấy vài từ gần điểm chạm (chế độ Trang gốc) */
+async function wordsAt(n, rx, ry){
   try {
     const pg = await doc.getPage(n), vp = pg.getViewport({scale: 1}), tc = await pg.getTextContent();
-    const lines = [];
+    const W = vp.width, H = vp.height, its = [];
     for (const it of tc.items) {
       if (!it.str || !it.str.trim()) continue;
-      const [, fy] = vp.convertToViewportPoint(it.transform[4], it.transform[5]);
-      const hh = Math.abs(it.height || it.transform[3]) || 10;
-      const top = (fy - hh) / vp.height, bot = (fy + hh * .25) / vp.height;
-      let L = lines.find(l => Math.abs(l.base - fy / vp.height) < hh * .5 / vp.height);
-      if (!L) lines.push(L = {base: fy / vp.height, top, bot, parts: []});
-      L.top = Math.min(L.top, top); L.bot = Math.max(L.bot, bot);
-      L.parts.push([it.transform[4], it.str]);
+      const [x, y] = vp.convertToViewportPoint(it.transform[4], it.transform[5]), h = Math.hypot(it.transform[2], it.transform[3]) || it.height || 10;
+      its.push({str: it.str, y, h, x0: x / W, x1: (x + (it.width || 0)) / W, t: (y - h) / H, b: (y + h * .25) / H, x});
     }
     let best = null, bd = 1e9;
-    for (const l of lines) { const d = ry < l.top ? l.top - ry : ry > l.bot ? ry - l.bot : 0; if (d < bd) { bd = d; best = l; } }
-    if (best && bd < .03) return {y: best.top, h: best.bot - best.top, text: best.parts.sort((a, b) => a[0] - b[0]).map(p => p[1]).join(' ').replace(/\s+/g, ' ').trim()};
-  } catch {}
-  return null;
+    for (const it of its) {
+      const dx = rx < it.x0 ? it.x0 - rx : rx > it.x1 ? rx - it.x1 : 0, dy = ry < it.t ? it.t - ry : ry > it.b ? ry - it.b : 0, d = dx + dy * 3;
+      if (d < bd) { bd = d; best = it; }
+    }
+    if (!best || bd > .06) return '';
+    const line = its.filter(i => Math.abs(i.y - best.y) < best.h * .5).sort((a, b) => a.x - b.x);
+    let t = '', off = 0;
+    for (const i of line) {
+      if (t && !/\s$/.test(t)) t += ' ';
+      if (i === best) off = t.length + Math.round(i.str.length * Math.max(0, Math.min(1, (rx - i.x0) / Math.max(.001, i.x1 - i.x0))));
+      t += i.str;
+    }
+    return snippet(t.replace(/\s+/g, ' '), off);
+  } catch { return ''; }
 }
 async function saveMark(m){
   (cur.marks ||= []).push(m);
   await putBook(cur);
   rd.classList.remove('marking');
   if (navigator.vibrate) navigator.vibrate(15);
-  toast('Đã đánh dấu' + (m.text ? ': ' + m.text.slice(0, 40) + (m.text.length > 40 ? '…' : '') : ' trang ' + m.page));
+  toast('Đã ghim trang ' + m.page + (m.text ? ': ' + m.text : ''));
 }
-async function markPage(clientY){
-  const r = cv.getBoundingClientRect(), ry = (clientY - r.top) / r.height;
-  if (ry < 0 || ry > 1) return;
-  const L = await lineAt(page, ry);
-  const m = {id: uid(), page, at: Date.now(), y: L ? L.y : Math.max(0, ry - .012), h: L ? L.h : .024, text: L && L.text ? L.text.slice(0, 120) : ''};
-  await saveMark(m); drawMarks(); scrollToY(m.y, m.id);
+async function markPage(cx, cy){
+  const r = cv.getBoundingClientRect(), rx = (cx - r.left) / r.width, ry = (cy - r.top) / r.height;
+  if (rx < 0 || rx > 1 || ry < 0 || ry > 1) return toast('Hãy chạm vào trong trang');
+  const m = {id: uid(), page, at: Date.now(), x: rx, y: ry, text: await wordsAt(page, rx, ry)};
+  await saveMark(m); drawMarks(); flashEl(ml.querySelector(`[data-id="${CSS.escape(m.id)}"]`));
+}
+function caretAt(x, y){
+  if (document.caretRangeFromPoint) return document.caretRangeFromPoint(x, y);
+  const p = document.caretPositionFromPoint && document.caretPositionFromPoint(x, y);
+  if (!p) return null; const r = document.createRange(); r.setStart(p.offsetNode, p.offset); return r;
 }
 async function markFlow(x, y){
-  const t = document.elementFromPoint(x, y), el = t && t.closest('#fin [data-y0]');
-  if (!el) return;
-  const s = el.closest('section'), n = +s.dataset.p;
+  const hit = document.elementFromPoint(x, y), el = hit && hit.closest('#fin [data-y0]');
+  if (!el) return toast('Hãy chạm vào chữ để ghim');
+  const s = el.closest('section'), n = +s.dataset.p, pi = [...s.querySelectorAll('[data-y0]')].indexOf(el);
   let m;
   if (el.classList.contains('scan')) {
-    const r = el.querySelector('img').getBoundingClientRect(), ry = Math.max(0, Math.min(1, (y - r.top) / r.height));
-    m = {id: uid(), page: n, at: Date.now(), y: Math.max(0, ry - .012), h: .024, text: ''};
-  } else m = {id: uid(), page: n, at: Date.now(), y: +el.dataset.y0, h: +el.dataset.y1 - +el.dataset.y0, text: el.textContent.slice(0, 120)};
+    const r = el.querySelector('img').getBoundingClientRect();
+    m = {id: uid(), page: n, at: Date.now(), x: Math.max(0, Math.min(1, (x - r.left) / r.width)), y: Math.max(0, Math.min(1, (y - r.top) / r.height)), pi, text: ''};
+  } else {
+    const tn = el.firstChild, t = tn ? tn.textContent : '';
+    const c = caretAt(x, y);
+    let off = c && c.startContainer === tn ? c.startOffset : 0;
+    const y0 = +el.dataset.y0, y1 = +el.dataset.y1;
+    m = {id: uid(), page: n, at: Date.now(), y: y0 + (y1 - y0) * (off / Math.max(1, t.length)), pi, off, text: snippet(t, off)};
+  }
   await saveMark(m); applyMarks(s);
-  flashEl(s.querySelector(`[data-mid~="${CSS.escape(m.id)}"]`));
+  flashEl(s.querySelector(`.pin[data-id="${CSS.escape(m.id)}"]`));
 }
 function goMark(m){
   if (isText()) {
-    const s = fin.querySelector(`section[data-p="${m.page}"]`), el = s && s.querySelector(`[data-mid~="${CSS.escape(m.id)}"]`);
-    if (el) { flow.scrollTo({top: el.offsetTop - flow.clientHeight / 4, behavior: 'smooth'}); flashEl(el); }
+    const el = fin.querySelector(`.pin[data-id="${CSS.escape(m.id)}"]`);
+    if (el) { flow.scrollTo({top: flowY(el) - flow.clientHeight / 4, behavior: 'smooth'}); flashEl(el); }
     else openFlow(m.page, 0, m);
   } else go(m.page, m.y, m.id);
 }
@@ -577,10 +614,10 @@ function showMarks(){
   $('mlist').innerHTML = ms.length ? ms.map(m => `
     <div class="mi"><button class="go" data-go="${esc(m.id)}"><b>Trang ${m.page}</b><span>${m.text ? esc(m.text) : 'Vị trí ' + Math.round(m.y * 100) + '% từ đầu trang'}</span></button>
     <button class="x" data-x="${esc(m.id)}" aria-label="Xoá dấu">×</button></div>`).join('')
-    : '<div id="mempty">Chưa có dấu trang.<br>Bấm biểu tượng dấu trang ở trên rồi chạm vào dòng, hoặc nhấn giữ lên dòng muốn đánh dấu.</div>';
+    : '<div id="mempty">Chưa có dấu trang.<br>Bấm biểu tượng dấu trang ở thanh trên, rồi chạm vào vị trí muốn ghim.</div>';
   $('marks').classList.remove('hidden');
 }
-$('mkbtn').onclick = () => { rd.classList.toggle('marking'); if (rd.classList.contains('marking')) toast(isText() ? 'Chạm vào đoạn muốn đánh dấu' : 'Chạm vào dòng muốn đánh dấu', 3000); };
+$('mkbtn').onclick = () => { rd.classList.toggle('marking'); if (rd.classList.contains('marking')) toast('Chạm vào vị trí muốn ghim', 3000); };
 $('mlbtn').onclick = showMarks;
 $('mclose').onclick = () => $('marks').classList.add('hidden');
 $('marks').addEventListener('click', async e => {
@@ -604,7 +641,7 @@ function applyPrefs(keep){
   fin.style.setProperty('--ff', FONTS[prefs.ff] || FONTS.serif);
   rd.classList.remove('th-light', 'th-sepia', 'th-dark'); rd.classList.add('th-' + prefs.th);
   try { localStorage.prefs = JSON.stringify(prefs); } catch {}
-  if (keep && isText()) restorePos();
+  if (keep && isText()) { fin.querySelectorAll('section').forEach(applyMarks); restorePos(); }
   syncPrefs();
 }
 function syncPrefs(){
@@ -643,41 +680,69 @@ flow.addEventListener('click', e => {
 
 /* ---------- Chạm & vuốt ----------
    Chạm cạnh trái/phải: lùi/tiến (trang gốc: lật trang; văn bản: cuộn một màn hình)
-   Chạm giữa: ẩn/hiện thanh công cụ.  Nhấn giữ: đánh dấu. */
-function gestures(el, onTap, onHold, onSwipe){
-  let sx = 0, sy = 0, st = 0, multi = false, lp = null, held = false;
-  el.addEventListener('touchstart', e => {
-    multi = e.touches.length > 1; const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); held = false;
-    clearTimeout(lp);
-    if (!multi) lp = setTimeout(() => { held = true; onHold(sx, sy); }, 550);
-  }, {passive: true});
-  el.addEventListener('touchmove', e => { const t = e.touches[0]; if (Math.abs(t.clientX - sx) > 10 || Math.abs(t.clientY - sy) > 10) clearTimeout(lp); }, {passive: true});
-  el.addEventListener('touchcancel', () => clearTimeout(lp));
-  el.addEventListener('contextmenu', e => e.preventDefault());
+   Chạm giữa: ẩn/hiện thanh công cụ.
+   Văn bản: nhấn giữ chữ = bôi đen như bình thường của iPhone (Tra cứu, Dịch, Đọc). */
+const hasSel = () => { const g = getSelection(); return g && !g.isCollapsed && g.toString().trim() !== ''; };
+function gestures(el, onTap, onSwipe){
+  let sx = 0, sy = 0, st = 0, multi = false, sel = false;
+  el.addEventListener('touchstart', e => { multi = e.touches.length > 1; const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); sel = hasSel(); }, {passive: true});
   el.addEventListener('touchend', e => {
-    clearTimeout(lp);
-    if (multi || held) return;
+    if (multi) return;
     const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy, dt = Date.now() - st;
     if (onSwipe && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && dt < 600) return onSwipe(dx);
-    if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 400 && !e.target.closest('button')) onTap(t.clientX, t.clientY);
+    if (sel && !rd.classList.contains('marking')) return; // chạm để bỏ bôi đen, không lật trang
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 350 && !e.target.closest('button')) onTap(t.clientX, t.clientY);
   });
-  el.addEventListener('click', e => { if (!('ontouchstart' in window) && !e.target.closest('button')) onTap(e.clientX, e.clientY); });
+  el.addEventListener('click', e => { if (!('ontouchstart' in window) && !e.target.closest('button') && !hasSel()) onTap(e.clientX, e.clientY); });
 }
+view.addEventListener('contextmenu', e => e.preventDefault());
 gestures(view,
   (x, y) => {
-    if (rd.classList.contains('marking')) return markPage(y);
+    if (rd.classList.contains('marking')) return markPage(x, y);
     const w = view.clientWidth;
     if (zoom === 1 && x < w * .3) go(page - 1); else if (zoom === 1 && x > w * .7) go(page + 1); else rd.classList.toggle('ui-off');
   },
-  (x, y) => markPage(y),
   dx => { const atL = view.scrollLeft <= 1, atR = view.scrollLeft + view.clientWidth >= view.scrollWidth - 1; if (dx < 0 && atR) go(page + 1); else if (dx > 0 && atL) go(page - 1); });
-gestures(flow,
-  (x, y) => {
-    if (rd.classList.contains('marking')) return markFlow(x, y);
-    const w = flow.clientWidth;
-    if (x < w * .25) flowStep(-1); else if (x > w * .75) flowStep(1); else rd.classList.toggle('ui-off');
-  },
-  (x, y) => markFlow(x, y));
+gestures(flow, (x, y) => {
+  if (rd.classList.contains('marking')) return markFlow(x, y);
+  const w = flow.clientWidth;
+  if (x < w * .25) flowStep(-1); else if (x > w * .75) flowStep(1); else rd.classList.toggle('ui-off');
+});
+
+/* ---------- Đọc giọng Mỹ (dùng giọng có sẵn của iPhone, không tải thêm) ---------- */
+const say = $('say'), sayb = $('sayb');
+let selText = '', voice = null, hideT = 0;
+function pickVoice(){
+  const vs = speechSynthesis.getVoices().filter(v => /^en[-_]US/i.test(v.lang));
+  voice = vs.find(v => /samantha/i.test(v.name)) || vs.find(v => v.localService) || vs[0] || null;
+}
+if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+else say.querySelector('#sayb').remove();
+const speaking = () => 'speechSynthesis' in window && speechSynthesis.speaking;
+document.addEventListener('selectionchange', () => {
+  const g = getSelection(), t = g && !g.isCollapsed && flow.contains(g.anchorNode) ? g.toString().trim() : '';
+  clearTimeout(hideT);
+  if (t) { selText = t; say.classList.remove('hidden'); }
+  else hideT = setTimeout(() => { if (!speaking()) say.classList.add('hidden'); }, 400);
+});
+function sayIt(){
+  if (speaking()) { speechSynthesis.cancel(); return; }
+  if (!selText) return;
+  const u = new SpeechSynthesisUtterance(selText);
+  u.lang = 'en-US'; if (voice) u.voice = voice; u.rate = .9;
+  u.onstart = () => { sayb.textContent = '■ Dừng'; };
+  u.onend = u.onerror = () => { sayb.textContent = '🔊 Đọc giọng Mỹ'; if (!hasSel()) say.classList.add('hidden'); };
+  speechSynthesis.speak(u);
+}
+async function copyIt(){
+  try { await navigator.clipboard.writeText(selText); toast('Đã chép'); } catch { toast('Không chép được'); }
+}
+// giữ nguyên vùng bôi đen khi bấm nút
+say.addEventListener('touchstart', e => e.preventDefault(), {passive: false});
+say.addEventListener('touchend', e => { e.preventDefault(); const b = e.target.closest('button'); if (!b) return; b.id === 'sayb' ? sayIt() : copyIt(); });
+say.addEventListener('mousedown', e => e.preventDefault());
+sayb.addEventListener('click', e => { if (!('ontouchstart' in window)) sayIt(); });
+$('sayc').addEventListener('click', e => { if (!('ontouchstart' in window)) copyIt(); });
 
 document.addEventListener('keydown', e => {
   if (!doc || e.target.tagName === 'INPUT') return;
@@ -686,7 +751,7 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
   if (isText()) flowStep(f ? 1 : -1); else go(page + (f ? 1 : -1));
 });
-let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => isText() ? restorePos() : render(), 200); });
+let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (isText()) { fin.querySelectorAll('section').forEach(applyMarks); restorePos(); } else render(); }, 200); });
 
 /* Khởi động */
 applyPrefs();

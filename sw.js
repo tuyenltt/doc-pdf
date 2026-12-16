@@ -1,5 +1,5 @@
 // Lưu toàn bộ ứng dụng vào máy để chạy offline
-const CACHE = 'docpdf-v3';
+const CACHE = 'docpdf-v4';
 const FILES = ["./", "index.html", "pdf.min.js", "pdf.worker.min.js", "manifest.json", "icon-180.png", "icon-512.png"];
 
 self.addEventListener('install', e => {
